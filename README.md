@@ -1,5 +1,7 @@
 # autosalon-radar
 
+> **作業する人・AIへ**: 作業を始める前に、まず [`AGENTS.md`](AGENTS.md) を読んでください。読む順番、変更履歴（[`CHANGELOG.md`](CHANGELOG.md)）への追記ルール、引き継ぎメモ（[`docs/handoff.md`](docs/handoff.md)）の場所が書いてあります。
+
 東京オートサロンのコンパニオン出演情報を、スマホと M5Stack StopWatch で「ドラゴンレーダー」みたいに探せるようにするプロジェクトです。
 
 - スマホ用: 出演一覧・検索・お気に入り・会場マップのビーコン・スケジュール・GPS現在地
