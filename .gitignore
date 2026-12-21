@@ -1,0 +1,10 @@
+# PlatformIO
+firmware/.pio/
+firmware/.vscode/
+# PCプレビューの生成物
+firmware/tools/preview/build/
+firmware/tools/preview/preview
+firmware/tools/preview/out/
+# 実機のバックアップは個人の機器の中身なので入れない
+backup/
+*.bin

@@ -18,3 +18,9 @@
 - 担当: あゆみん
 - 変更: stopwatch-plan.md と stopwatch-declaration.md（PC側Claudeへの宣言文）を追加。
 - 理由: M5Stack StopWatch用ドラゴンレーダー風ファームウェアをPC側Claudeに作らせるため、役割分担・データ連携・完成条件をリポジトリ内で渡せる形にした。
+
+## 2026-12-21（PC側Claude）
+
+- 担当: Claude
+- 変更: 共通JSONに `seen`（見た済み）を追加し `data/schema.json` と `docs/design.md` を更新。会場の範囲データ `data/venue.json` と `data/venue.schema.json` を追加。スマホ→StopWatchの転送形式 `docs/ble-protocol.md` を追加。
+- 理由: StopWatchで見た済みチェックを出すため、また地図画像の代わりにホール・エリア・ブースを長方形で持ち、現在地エリアの判定と方向・距離の計算をするため。スマホ版の実装に必要な転送形式を先に固めておくため。venue.json のホール1〜8の寸法は公式施設案内の値、並びとホール9〜11・イベントホールの位置は仮置き（目安）、ブース範囲は未入力。
