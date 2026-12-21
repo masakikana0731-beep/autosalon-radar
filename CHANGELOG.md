@@ -12,3 +12,9 @@
 - 担当: あゆみん（リポジトリ作成はまさき）
 - 変更: 初回push。README、docs/design.md（全体設計）、docs/firmware-build.md（書き込み手順）、data/appearances.json（81件）、data/schema.json、LICENSE（MIT）、firmware/README.md、web/README.md。
 - 理由: オートサロン2027コンパニオン管理をGitHubへ移設し、人にも使ってもらえる形にするため。スマホ版はスペースで試行錯誤し、固まったらここへ反映する。
+
+## 2026-12-21
+
+- 担当: あゆみん
+- 変更: stopwatch-plan.md と stopwatch-declaration.md（PC側Claudeへの宣言文）を追加。
+- 理由: M5Stack StopWatch用ドラゴンレーダー風ファームウェアをPC側Claudeに作らせるため、役割分担・データ連携・完成条件をリポジトリ内で渡せる形にした。
