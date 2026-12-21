@@ -1,0 +1,67 @@
+// 本体（main.cpp）と描画（ui.cpp）で共有する状態の宣言。
+#pragma once
+#include "model.h"
+#include <vector>
+#include <time.h>
+
+#include <M5GFX.h>
+
+struct Settings {
+  uint8_t rangeIdx = 2;      // RANGES の添字
+  uint8_t filterMin = 1;     // 表示するお気に入りレベルの下限（0=全部）
+  uint8_t brightIdx = 1;     // BRIGHTS の添字
+  bool chargeFast = true;    // true: 充電425mA / false: 185mA（工場出荷）
+  bool autoOff = true;       // 腕を下げたら/無操作で消灯
+  bool sweep = true;         // スイープアニメーション
+};
+
+enum class Screen : uint8_t { Radar, List, Status };
+
+struct Blip {
+  int x, y;
+  int lead;                  // 代表として描く出演の添字
+  std::vector<int> members;  // 同じ位置の出演
+  float bearing;
+  bool edge;                 // レンジ外（縁に張り付け）
+};
+
+extern const char* FW_VERSION;
+extern Settings settings;
+extern Venue venue;
+extern std::vector<Item> items;
+extern Location loc;
+extern bool demoMode;
+extern int64_t dataSavedAt;
+extern String lastMsg;
+extern uint32_t lastMsgUntil;
+extern std::vector<int> popupIdx;
+extern uint32_t popupUntil;
+extern std::vector<Blip> blips;
+extern int W, H, CX, CY;
+
+extern const float RANGES[];
+extern const int NRANGES;
+extern const uint8_t BRIGHTS[];
+extern const int NBRIGHTS;
+static const int R_OUTER = 226;  // 画面の円
+static const int R_PLOT = 196;   // レンジ端の半径
+static const uint16_t C_BG = 0x0000;
+
+// ハードウェア依存（本体は main.cpp、PCプレビューは tools/preview で実装）
+int hwBatteryLevel();
+int hwBatteryMv();
+bool hwCharging();
+bool hwBleConnected();
+String hwBleName();
+
+// ui.cpp
+uint16_t rgb(uint8_t r, uint8_t g, uint8_t b);
+uint16_t scale565(uint8_t r, uint8_t g, uint8_t b, float k);
+void favRGB(uint8_t fav, uint8_t& r, uint8_t& g, uint8_t& b);
+void localTm(struct tm& out);
+String areaLabel(const String& id);
+bool bearingTo(const Item& it, float& bearing, float& dist);
+void drawRadar(LovyanGFX& g, int64_t now);
+void drawList(LovyanGFX& g, int64_t now);
+void drawStatus(LovyanGFX& g, int64_t now);
+void drawOverlay(LovyanGFX& g, int64_t now);

@@ -1,0 +1,134 @@
+// PCで画面の見た目を確認するためのプレビュー。実機と同じ ui.cpp / model.cpp で描き、PPM画像に書き出す。
+// 使い方: make && ./preview ../../../data/appearances.json out/
+// 実データは読むだけで書き換えない。デモは架空データ。
+#include <M5GFX.h>
+#include "app.h"
+#include "venue_default.h"
+#include <fstream>
+#include <sstream>
+#include <cstdlib>
+
+extern int64_t g_previewNow;
+static uint32_t g_ms = 0;
+uint32_t millis() { return g_ms; }
+
+const char* FW_VERSION = "preview";
+Settings settings;
+Venue venue;
+std::vector<Item> items;
+Location loc;
+bool demoMode = false;
+int64_t dataSavedAt = 0;
+String lastMsg;
+uint32_t lastMsgUntil = 0;
+std::vector<int> popupIdx;
+uint32_t popupUntil = 0;
+int W = 466, H = 466, CX = 233, CY = 233;
+
+int hwBatteryLevel() { return 78; }
+int hwBatteryMv() { return 3950; }
+bool hwCharging() { return false; }
+bool hwBleConnected() { return true; }
+String hwBleName() { return "AS-Radar-PREV"; }
+
+static void save(M5Canvas& s, const std::string& path) {
+  std::ofstream f(path, std::ios::binary);
+  f << "P6\n" << W << " " << H << "\n255\n";
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      int dx = x - CX, dy = y - CY;
+      bool in = dx * dx + dy * dy <= (W / 2) * (W / 2);  // 丸い画面の外は黒
+      auto c = s.readPixelRGB(x, y);
+      unsigned char px[3] = {(unsigned char)(in ? c.R8() : 30), (unsigned char)(in ? c.G8() : 30), (unsigned char)(in ? c.B8() : 30)};
+      f.write((char*)px, 3);
+    }
+  printf("wrote %s\n", path.c_str());
+}
+
+static void setLoc(const char* id) {
+  const Rect* r = venue.findAny(id);
+  loc.valid = true;
+  loc.src = LocSrc::PhoneArea;
+  loc.areaId = id;
+  loc.x = r->cx();
+  loc.y = r->cy();
+  loc.updatedAt = g_previewNow - 180;
+}
+
+static void demo() {
+  items.clear();
+  struct D { const char* n; const char* hall; int fav; int startMin; bool seen; };
+  const D ds[] = {
+      {"デモ本命(架空)", "6", 3, -5, false}, {"デモ好き(架空)", "8", 2, 20, false},
+      {"デモ気になる(架空)", "2", 1, 50, false}, {"デモ本命2(架空)", "11", 3, 150, false},
+      {"デモ未発表(架空)", "1", 2, 99999, false}, {"デモ見た済(架空)", "5", 3, 25, true},
+  };
+  int id = 9001;
+  for (auto& d : ds) {
+    Item it;
+    it.id = id++;
+    it.name = d.n;
+    it.booth = "デモブース";
+    it.hallId = d.hall;
+    it.fav = d.fav;
+    it.seen = d.seen;
+    if (d.startMin != 99999) { it.startEpoch = g_previewNow + d.startMin * 60; it.start = "--:--"; }
+    items.push_back(it);
+  }
+  placeItems(items, venue);
+}
+
+int main(int argc, char** argv) {
+  setenv("TZ", "JST-9", 1);
+  tzset();
+  std::string outDir = argc > 2 ? argv[2] : "out/";
+  String err;
+  parseVenue(VENUE_DEFAULT_JSON, strlen(VENUE_DEFAULT_JSON), venue, err);
+  g_previewNow = jstToUtcEpoch("2027-01-15", "13:40");
+
+  M5Canvas s;
+  s.setColorDepth(16);
+  s.createSprite(W, H);
+
+  // 1) デモ（架空データ）: 中ホール4にいる想定
+  demo();
+  demoMode = true;
+  setLoc("4");
+  g_ms = 1200;
+  drawRadar(s, g_previewNow); drawOverlay(s, g_previewNow); save(s, outDir + "radar_demo.ppm");
+  settings.rangeIdx = 3;
+  g_ms = 2600;
+  drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_400m.ppm");
+  settings.rangeIdx = 2;
+  drawList(s, g_previewNow); save(s, outDir + "list_demo.ppm");
+  popupIdx = {0};
+  popupUntil = g_ms + 1000;
+  drawRadar(s, g_previewNow); drawOverlay(s, g_previewNow); save(s, outDir + "popup_demo.ppm");
+  popupIdx.clear();
+  drawStatus(s, g_previewNow); save(s, outDir + "status_demo.ppm");
+
+  // 2) 実データ（読むだけ）
+  if (argc > 1) {
+    std::ifstream f(argv[1]);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    std::string js = ss.str();
+    std::vector<Item> fresh;
+    if (parseAppearances(js.c_str(), js.size(), fresh, err)) {
+      items = fresh;
+      placeItems(items, venue);
+      demoMode = false;
+      setLoc("1");
+      g_previewNow = jstToUtcEpoch("2027-01-15", "14:40");
+      settings.rangeIdx = 3;
+      drawRadar(s, g_previewNow); save(s, outDir + "radar_real.ppm");
+      drawList(s, g_previewNow); save(s, outDir + "list_real.ppm");
+      int placed = 0;
+      for (auto& it : items) placed += it.hasPos;
+      printf("real: %d items, %d placed\n", (int)items.size(), placed);
+    } else {
+      printf("parse error: %s\n", err.c_str());
+    }
+  }
+  return 0;
+}

@@ -24,3 +24,8 @@
 - 担当: Claude
 - 変更: 共通JSONに `seen`（見た済み）を追加し `data/schema.json` と `docs/design.md` を更新。会場の範囲データ `data/venue.json` と `data/venue.schema.json` を追加。スマホ→StopWatchの転送形式 `docs/ble-protocol.md` を追加。
 - 理由: StopWatchで見た済みチェックを出すため、また地図画像の代わりにホール・エリア・ブースを長方形で持ち、現在地エリアの判定と方向・距離の計算をするため。スマホ版の実装に必要な転送形式を先に固めておくため。venue.json のホール1〜8の寸法は公式施設案内の値、並びとホール9〜11・イベントホールの位置は仮置き（目安）、ブース範囲は未入力。
+
+- 担当: Claude
+- 変更: StopWatch用ファームウェア初版（`firmware/`）。緑のレーダー（北が上固定、スイープ、お気に入り色のビーコン、出番までの時間を形で表示、見た済みチェック）、次の出番リスト、状態・設定画面、BLE受信（分割＋CRC）とUSBシリアル受信、LittleFSへの保存と起動時の再読込、手動の現在地選択、本命のバイブ通知、暗転・消灯・腕を上げて点灯、充電電流185/425mA切替。BLE送信テスト用ページ `firmware/tools/ble-sender.html`、PC用画面プレビュー `firmware/tools/preview/`。`docs/firmware-build.md` をバックアップ・復元手順込みで更新。
+- 理由: オートサロン当日にStopWatchで近いブース・次の出番・方向を一目で見るため。PlatformIO設定は公式ドキュメントの例に合わせた。ビルド確認はクラウド環境で同じArduinoコア（2.0.17）を使ったコンパイルのみで、実機での動作は未確認。
+

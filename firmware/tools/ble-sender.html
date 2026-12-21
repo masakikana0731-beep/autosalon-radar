@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StopWatch BLE送信テスト</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 12px; background: #0b130d; color: #d8f5dc; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.note { font-size: 12px; color: #9fbfa4; margin: 0 0 10px; }
+  button, select, input { font-size: 15px; }
+  button { margin: 3px 4px 3px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #3d7a48; background: #173a1f; color: #e8ffe9; }
+  button:disabled { opacity: .4; }
+  section { border: 1px solid #284a2e; border-radius: 10px; padding: 8px; margin-bottom: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { border-bottom: 1px solid #22402a; padding: 3px 4px; text-align: left; }
+  #log { white-space: pre-wrap; font-size: 12px; background: #050a06; padding: 6px; border-radius: 6px; max-height: 180px; overflow: auto; }
+  .lv1 { color: #59a0ff; } .lv2 { color: #ff7ec4; } .lv3 { color: #ff4d4d; }
+</style>
+</head>
+<body>
+<h1>StopWatch BLE送信テスト（開発用）</h1>
+<p class="note">ファームの受信確認用ページです。スマホ版アプリではありません。AndroidのChromeで開いてください（iPhoneのSafariはWeb Bluetooth非対応）。お気に入り・見た済みの変更はこのページの中だけで、ファイルは書き換えません。形式は docs/ble-protocol.md。</p>
+
+<section>
+  <button id="connect">接続</button>
+  <button id="disconnect" disabled>切断</button>
+  <span id="state">未接続</span>
+</section>
+
+<section>
+  <div>データ: <input type="file" id="file" accept=".json,application/json"> <button id="loadRepo">リポジトリのdataを読む</button></div>
+  <div style="margin-top:6px">現在地: <select id="area"></select>
+    <label><input type="checkbox" id="favOnly"> お気に入りのみ送る</label></div>
+  <div style="margin-top:6px">
+    <button id="sendAll" disabled>全部送る（時計＋現在地＋出演）</button>
+    <button id="sendLoc" disabled>現在地だけ</button>
+    <button id="sendClock" disabled>時計だけ</button>
+  </div>
+</section>
+
+<section>
+  <table><thead><tr><th>名前</th><th>ホール</th><th>日・開始</th><th>Lv</th><th>見た</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+
+<div id="log"></div>
+
+<script>
+const SERVICE = '6a1f0001-8e2b-4c1a-9a57-2e0a5ad0a1e7';
+const RX = '6a1f0002-8e2b-4c1a-9a57-2e0a5ad0a1e7';
+const STATUS = '6a1f0003-8e2b-4c1a-9a57-2e0a5ad0a1e7';
+const CHUNK = 180;
+const FALLBACK_AREAS = ['1','2','3','4','5','6','7','8','9','10','11','EV'].map(id => ({ id, name: id === 'EV' ? 'イベントホール' : 'ホール' + id }));
+
+let device = null, rx = null, data = null;
+const $ = id => document.getElementById(id);
+
+function log(s) {
+  const el = $('log');
+  el.textContent = new Date().toLocaleTimeString() + ' ' + s + '\n' + el.textContent;
+}
+
+function setConnected(on) {
+  $('state').textContent = on ? ('接続中: ' + (device && device.name)) : '未接続';
+  $('connect').disabled = on;
+  $('disconnect').disabled = !on;
+  for (const id of ['sendAll', 'sendLoc', 'sendClock']) $(id).disabled = !on;
+}
+
+function fillAreas(areas) {
+  const sel = $('area');
+  sel.textContent = '';
+  for (const a of areas) {
+    const o = document.createElement('option');
+    o.value = a.id;
+    o.textContent = a.name || a.id;
+    sel.appendChild(o);
+  }
+}
+
+function render() {
+  const tb = $('rows');
+  tb.textContent = '';
+  if (!data) return;
+  for (const a of data.appearances) {
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    name.textContent = a.personName || a.boothName || '';
+    name.className = 'lv' + (a.favoriteLevel || 0);
+    const hall = document.createElement('td');
+    hall.textContent = a.hall || '未発表';
+    const when = document.createElement('td');
+    when.textContent = (a.eventDate || '日未発表') + ' ' + (a.startTime || '時間未発表');
+    const lv = document.createElement('td');
+    const sel = document.createElement('select');
+    for (let i = 0; i <= 3; i++) {
+      const o = document.createElement('option');
+      o.value = i; o.textContent = i;
+      if ((a.favoriteLevel || 0) === i) o.selected = true;
+      sel.appendChild(o);
+    }
+    sel.addEventListener('change', () => { a.favoriteLevel = Number(sel.value); name.className = 'lv' + a.favoriteLevel; });
+    lv.appendChild(sel);
+    const seen = document.createElement('td');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!a.seen;
+    cb.addEventListener('change', () => { a.seen = cb.checked; });
+    seen.appendChild(cb);
+    tr.append(name, hall, when, lv, seen);
+    tb.appendChild(tr);
+  }
+}
+
+function useData(json) {
+  if (!json || !Array.isArray(json.appearances)) throw new Error('appearances がありません');
+  data = json;
+  render();
+  log('データ読込: ' + data.appearances.length + '件');
+}
+
+$('file').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { useData(JSON.parse(await f.text())); } catch (err) { log('読込失敗: ' + err.message); }
+});
+
+$('loadRepo').addEventListener('click', async () => {
+  try {
+    const r = await fetch('../../data/appearances.json');
+    useData(await r.json());
+  } catch (err) { log('読込失敗（ローカルサーバーで開いていますか）: ' + err.message); }
+});
+
+async function loadVenue() {
+  try {
+    const r = await fetch('../../data/venue.json');
+    const v = await r.json();
+    fillAreas(v.areas.filter(a => a.kind === 'hall'));
+  } catch (_) {
+    fillAreas(FALLBACK_AREAS);
+  }
+}
+
+$('connect').addEventListener('click', async () => {
+  try {
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
+    device.addEventListener('gattserverdisconnected', () => { setConnected(false); log('切断されました（StopWatchは最後のデータで表示を続けます）'); });
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SERVICE);
+    rx = await svc.getCharacteristic(RX);
+    const st = await svc.getCharacteristic(STATUS);
+    await st.startNotifications();
+    st.addEventListener('characteristicvaluechanged', ev => log('StopWatch: ' + new TextDecoder().decode(ev.target.value)));
+    setConnected(true);
+    log('接続しました');
+  } catch (err) { log('接続失敗: ' + err.message); }
+});
+
+$('disconnect').addEventListener('click', () => { if (device && device.gatt.connected) device.gatt.disconnect(); });
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) {
+    c ^= bytes[i];
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1));
+  }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function u32(n) { return [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]; }
+
+async function sendJson(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  const t0 = performance.now();
+  await rx.writeValueWithResponse(new Uint8Array([0x01, ...u32(bytes.length)]));
+  for (let off = 0; off < bytes.length; off += CHUNK) {
+    const part = bytes.subarray(off, off + CHUNK);
+    const pkt = new Uint8Array(5 + part.length);
+    pkt.set([0x02, ...u32(off)]);
+    pkt.set(part, 5);
+    await rx.writeValueWithResponse(pkt);
+  }
+  await rx.writeValueWithResponse(new Uint8Array([0x03, ...u32(crc32(bytes))]));
+  log('送信 ' + bytes.length + 'バイト ' + Math.round(performance.now() - t0) + 'ms');
+}
+
+function slimAppearances() {
+  // 送る項目だけに絞る（出典URLやメモはStopWatchでは使わない）
+  return data.appearances
+    .filter(a => !$('favOnly').checked || (a.favoriteLevel || 0) > 0)
+    .map(a => ({
+      id: a.id, personName: a.personName, boothName: a.boothName, boothNumber: a.boothNumber,
+      hall: a.hall, eventDate: a.eventDate, startTime: a.startTime, endTime: a.endTime,
+      favoriteLevel: a.favoriteLevel || 0, seen: !!a.seen, status: a.status,
+    }));
+}
+
+const nowSec = () => Math.floor(Date.now() / 1000);
+
+$('sendAll').addEventListener('click', async () => {
+  if (!data) { log('先にデータを読み込んでください'); return; }
+  try {
+    await sendJson({ version: data.version || 1, updatedAt: data.updatedAt || null, clock: nowSec(), location: { area: $('area').value }, appearances: slimAppearances() });
+  } catch (err) { log('送信失敗: ' + err.message); }
+});
+
+$('sendLoc').addEventListener('click', async () => {
+  try { await sendJson({ clock: nowSec(), location: { area: $('area').value } }); } catch (err) { log('送信失敗: ' + err.message); }
+});
+
+$('sendClock').addEventListener('click', async () => {
+  try { await sendJson({ clock: nowSec() }); } catch (err) { log('送信失敗: ' + err.message); }
+});
+
+if (!navigator.bluetooth) log('このブラウザはWeb Bluetoothに対応していません（AndroidのChromeを使ってください）');
+loadVenue();
+</script>
+</body>
+</html>
