@@ -51,6 +51,7 @@ pio run -t upload
 pio device monitor      # 起動ログ「autosalon-radar 0.1.0 board=30 display=...」を確認
 ```
 
+- 書き込み直後のリセットでダウンロードモードのまま止まることがある（画面が暗いまま、ROMログに `waiting for download`）。電源ボタンで再起動するか、`python -m esptool --chip esp32s3 --port COM5 --after watchdog-reset chip_id` で起動する（Flashには書き込まない）。
 - 初回起動時、LittleFS領域が未フォーマットならフォーマットする（元のファームのその領域の中身は消える。戻すときはバックアップを書き戻す）。
 - データを受け取るまでは「デモ表示」（架空データ）。
 

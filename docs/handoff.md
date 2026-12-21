@@ -9,6 +9,14 @@
 - 転送形式を `docs/ble-protocol.md` に決めた（スマホ版でBLE送信を作るときはこれに合わせる）。確認用に `firmware/tools/ble-sender.html` がある。
 - 会場の範囲データ `data/venue.json` は目安。ホール1〜8の寸法のみ公式値。
 
+### 実機書き込み（2026-12-21）
+
+- 書き込み済み（PC kumoshibito、COM5、ブランチ claude/stopwatch-radar の 3790ffd）。起動ログ: `board=30 display=468x468`、`ready: items=6 demo=1`（デモ表示で起動）。
+- 書き込み前のバックアップ: `C:\Users\masak\claude\M5\backup\stopwatch_factory_full_20261221.bin`（16,777,216 B、SHA256 `13c4f044ded143fa6965d8f06b0063147eee6bfd80a84565c43fd233bae87f74`、verify_flash 一致）。リポジトリには入れていない。
+- 初回起動で旧ファームの領域をLittleFSとして読めずエラーが出たあと、自動で初期化された（その後のファイル保存は未確認）。
+- 書き込み直後のリセットでダウンロードモードに入ったまま止まった。電源ボタンで再起動するか `esptool --after watchdog-reset` で起動する。
+- 画面の見え方・ボタン・BLE受信・保存・時計・省電力は**まだ実機で確認していない**。
+
 ## 以前の状態（2026-12-18）
 
 - リポジトリ作成済み（public）。設計書 `docs/design.md`、書き込み手順 `docs/firmware-build.md`、データ81件 `data/appearances.json` あり。
