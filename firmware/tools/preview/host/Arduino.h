@@ -13,6 +13,7 @@ using std::max;
 #define PI 3.14159265358979f
 template <class T, class L, class H> T constrain(T v, L lo, H hi) { return v < lo ? lo : (v > hi ? hi : v); }
 uint32_t millis();
+inline uint32_t micros() { return millis() * 1000; }
 
 class String {
  public:

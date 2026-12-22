@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.3.0";
+const char* FW_VERSION = "0.3.1";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -634,6 +634,7 @@ void loop() {
   sumPush += micros() - t1;
   if (++nFrames == 100) {
     Serial.printf("frame draw=%ums push=%ums (avg of 100)\n", (unsigned)(sumDraw / 100000), (unsigned)(sumPush / 100000));
+    if (radarProfile.length()) Serial.println("radar " + radarProfile);
     sumDraw = sumPush = nFrames = 0;
   }
 }

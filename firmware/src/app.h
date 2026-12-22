@@ -38,6 +38,7 @@ extern std::vector<int> popupIdx;
 extern uint32_t popupUntil;
 extern std::vector<Blip> blips;
 extern int W, H, CX, CY;
+extern String radarProfile;  // 描画の重さの内訳（シリアル表示用）
 
 extern const float RANGES[];
 extern const int NRANGES;

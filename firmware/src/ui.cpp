@@ -149,9 +149,9 @@ static void bindTarget(M5Canvas& g) {
 
 static inline void unpack(uint16_t raw, int& r, int& g, int& b) {
   uint16_t v = (uint16_t)((raw >> 8) | (raw << 8));
-  r = ((v >> 11) & 31) * 255 / 31;
-  g = ((v >> 5) & 63) * 255 / 63;
-  b = (v & 31) * 255 / 31;
+  r = (v >> 8) & 0xF8; r |= r >> 5;
+  g = (v >> 3) & 0xFC; g |= g >> 6;
+  b = (v << 3) & 0xF8; b |= b >> 5;
 }
 static inline uint16_t pack(int r, int g, int b) {
   uint16_t v = (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3));
@@ -161,11 +161,22 @@ static inline uint16_t pack(int r, int g, int b) {
 static uint8_t* distLut = nullptr;      // 中心からの距離(px、255で頭打ち)
 static int clipR = 0;                    // >0 のとき中心からこの半径の外には描かない
 
+// 形の「覆う割合」だけを記録するモード（記号は1回だけ計算して使い回す）
+static uint8_t* MB = nullptr;
+static int MW = 0, MH = 0;
+
 // a: 0〜1 の不透明度で上に重ねる
 static inline void blend(int x, int y, C3 c, float a) {
-  if (a <= 0.003f || (unsigned)x >= (unsigned)PW || (unsigned)y >= (unsigned)PH) return;
-  if (clipR > 0 && distLut && distLut[y * PW + x] > clipR) return;
+  if (a <= 0.003f) return;
   if (a > 1) a = 1;
+  if (MB) {
+    if ((unsigned)x >= (unsigned)MW || (unsigned)y >= (unsigned)MH) return;
+    uint8_t& m = MB[y * MW + x];
+    m = (uint8_t)(m + a * (255 - m));
+    return;
+  }
+  if ((unsigned)x >= (unsigned)PW || (unsigned)y >= (unsigned)PH) return;
+  if (clipR > 0 && distLut && distLut[y * PW + x] > clipR) return;
   uint16_t& p = PB[y * PW + x];
   int r, g, b;
   unpack(p, r, g, b);
@@ -173,6 +184,7 @@ static inline void blend(int x, int y, C3 c, float a) {
 }
 // 光らせる（加算）
 static inline void addLight(int x, int y, C3 c, float a) {
+  if (MB) { blend(x, y, c, a); return; }
   if (a <= 0.003f || (unsigned)x >= (unsigned)PW || (unsigned)y >= (unsigned)PH) return;
   uint16_t& p = PB[y * PW + x];
   int r, g, b;
@@ -238,6 +250,47 @@ static void aaGlow(float cx, float cy, float R, C3 c, float strength) {
       float k = 1.0f - hypotf(x - cx, y - cy) / R;
       if (k > 0) addLight(x, y, c, strength * k * k);
     }
+}
+
+// ---------------- 形の使い回し ----------------
+struct Mask { int key, w, h; uint8_t* a; };
+static std::vector<Mask> masks;
+
+// draw(cx, cy) で描いた形の覆う割合を、size×size の表に記録して覚えておく
+template <class F>
+static const Mask& getMask(int key, int size, F draw) {
+  for (auto& m : masks) if (m.key == key) return m;
+  Mask m{key, size, size, (uint8_t*)heap_caps_malloc(size * size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)};
+  memset(m.a, 0, size * size);
+  MB = m.a; MW = size; MH = size;
+  draw(size / 2.0f, size / 2.0f);
+  MB = nullptr;
+  masks.push_back(m);
+  return masks.back();
+}
+
+static void drawMask(int cx, int cy, const Mask& m, C3 c, float mul = 1, bool additive = false) {
+  int x0 = cx - m.w / 2, y0 = cy - m.h / 2;
+  int ia = (int)(mul * 256);
+  for (int y = 0; y < m.h; y++) {
+    int py = y0 + y;
+    if ((unsigned)py >= (unsigned)PH) continue;
+    const uint8_t* row = m.a + y * m.w;
+    for (int x = 0; x < m.w; x++) {
+      int a = row[x];
+      if (!a) continue;
+      int px = x0 + x;
+      if ((unsigned)px >= (unsigned)PW) continue;
+      if (clipR > 0 && distLut && distLut[py * PW + px] > clipR) continue;
+      a = (a * ia) >> 8;
+      if (!a) continue;
+      uint16_t& p = PB[py * PW + px];
+      int r, g, b;
+      unpack(p, r, g, b);
+      if (additive) p = pack(min(255, r + ((c.r * a) >> 8)), min(255, g + ((c.g * a) >> 8)), min(255, b + ((c.b * a) >> 8)));
+      else p = pack(r + (((c.r - r) * a) >> 8), g + (((c.g - g) * a) >> 8), b + (((c.b - b) * a) >> 8));
+    }
+  }
 }
 
 // ---------------- なめらか文字 ----------------
@@ -366,9 +419,31 @@ static void buildLayers(M5Canvas& g) {
   aaRing(CX, CY, R_OUTER - 1, 2.2f, GRID);
 }
 
+static void drawVenue(M5Canvas& g, float range);
+static M5Canvas* radarLayer = nullptr;  // レーダー背景＋会場の枠（現在地・レンジが変わったときだけ描き直す）
+static String radarKey;
+
 static void beginFrame(M5Canvas& g, bool radar) {
   if (!baseLayer) buildLayers(g);
-  M5Canvas* layer = radar ? baseLayer : plainLayer;
+  M5Canvas* layer = plainLayer;
+  if (radar) {
+    float range = RANGES[settings.rangeIdx];
+    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size());
+    if (!radarLayer) {
+      radarLayer = new M5Canvas();
+      radarLayer->setPsram(true);
+      radarLayer->setColorDepth(16);
+      radarLayer->createSprite(g.width(), g.height());
+      radarKey = "";
+    }
+    if (key != radarKey) {
+      memcpy(radarLayer->getBuffer(), baseLayer->getBuffer(), (size_t)g.width() * g.height() * 2);
+      bindTarget(*radarLayer);
+      drawVenue(*radarLayer, range);
+      radarKey = key;
+    }
+    layer = radarLayer;
+  }
   memcpy(g.getBuffer(), layer->getBuffer(), (size_t)g.width() * g.height() * 2);
   bindTarget(g);
 }
@@ -397,17 +472,29 @@ static void drawSweep(float sweepDeg) {
   int x0 = max(0, (int)(CX + minx) - 1), x1 = min(PW - 1, (int)(CX + maxx) + 1);
   int y0 = max(0, (int)(CY + miny) - 1), y1 = min(PH - 1, (int)(CY + maxy) + 1);
   uint32_t s16 = (uint32_t)(fmodf(sweepDeg, 360.0f) / 360.0f * 65536.0f) & 0xFFFF;
-  const float trail16 = TRAIL / 360.0f * 65536.0f;
+  const uint32_t trail16 = (uint32_t)(TRAIL / 360.0f * 65536.0f);
+  // 後ろへの距離→明るさ(0〜255)の表
+  static uint8_t fade[257];
+  static bool fadeInit = false;
+  if (!fadeInit) {
+    for (int i = 0; i <= 256; i++) { float k = 1.0f - i / 256.0f; fade[i] = (uint8_t)(0.40f * k * k * k * 255); }
+    fadeInit = true;
+  }
   for (int y = y0; y <= y1; y++) {
+    int dy = y - CY;
+    if (dy * dy > R_PLOT * R_PLOT) continue;
+    int half = (int)sqrtf((float)(R_PLOT * R_PLOT - dy * dy));
+    int xa = max(x0, CX - half), xb = min(x1, CX + half);
     const uint16_t* al = angLut + y * PW;
-    const uint8_t* dl = distLut + y * PW;
-    for (int x = x0; x <= x1; x++) {
-      int d = dl[x];
-      if (d > R_PLOT) continue;
+    uint16_t* prow = PB + y * PW;
+    for (int x = xa; x <= xb; x++) {
       uint32_t behind = (s16 - al[x]) & 0xFFFF;  // 走査線からどれだけ後ろか
       if (behind > trail16) continue;
-      float k = 1.0f - behind / trail16;
-      addLight(x, y, col, 0.40f * k * k * k);
+      int a = fade[(behind << 8) / trail16];
+      if (!a) continue;
+      int r, g, b;
+      unpack(prow[x], r, g, b);
+      prow[x] = pack(min(255, r + ((col.r * a) >> 8)), min(255, g + ((col.g * a) >> 8)), min(255, b + ((col.b * a) >> 8)));
     }
   }
   aaLine(CX, CY, CX + R_PLOT * sinf(a1), CY - R_PLOT * cosf(a1), 1.6f, c3(170, 255, 190));
@@ -426,12 +513,15 @@ static void drawStar(float x, float y, float r, C3 c) {
 }
 
 static void drawCheck(float x, float y, C3 c) {
-  aaLine(x - 6, y, x - 2, y + 4.5f, 2.6f, c);
-  aaLine(x - 2, y + 4.5f, x + 7, y - 6, 2.6f, c);
+  const Mask& m = getMask(6000, 20, [&](float cx, float cy) {
+    aaLine(cx - 6, cy, cx - 2, cy + 4.5f, 2.6f, c);
+    aaLine(cx - 2, cy + 4.5f, cx + 7, cy - 6, 2.6f, c);
+  });
+  drawMask((int)x, (int)y, m, c);
 }
 
 // 形=出番までの時間。大きさはどれも同じ（r）
-static void drawShape(M5Canvas& g, float x, float y, Shape s, C3 c, float r, bool blinkOn) {
+static void drawShapeRaw(float x, float y, Shape s, C3 c, float r, bool blinkOn) {
   switch (s) {
     case Shape::Live:
       if (blinkOn) drawStar(x, y, r + 2, c);
@@ -455,13 +545,27 @@ static void drawShape(M5Canvas& g, float x, float y, Shape s, C3 c, float r, boo
       aaLine(x + e, y - e, x + e, y + e, 1.6f, c);
       aaLine(x + e, y + e, x - e, y + e, 1.6f, c);
       aaLine(x - e, y + e, x - e, y - e, 1.6f, c);
-      txt(g, "?", x, y, 16, c3(c.r & 0xE0, c.g & 0xE0, c.b & 0xE0), AL_CENTER);  // 色を丸めて文字画像の作り直しを減らす
       break;
     }
     case Shape::Ended:
       aaDisc(x, y, 3, c);
       break;
   }
+}
+
+static void drawShape(M5Canvas& g, float x, float y, Shape s, C3 c, float r, bool blinkOn) {
+  int ri = (int)r;
+  bool bl = (s == Shape::Live) && blinkOn;
+  int key = 1000 + (int)s * 100 + ri * 2 + (bl ? 1 : 0);
+  int size = 2 * ri + 26;
+  const Mask& m = getMask(key, size, [&](float cx, float cy) { drawShapeRaw(cx, cy, s, c, r, bl); });
+  drawMask((int)roundf(x), (int)roundf(y), m, c);
+  if (s == Shape::Unknown) txt(g, "?", x, y, 16, c3(c.r & 0xE0, c.g & 0xE0, c.b & 0xE0), AL_CENTER);  // 色を丸めて文字画像の作り直しを減らす
+}
+
+static void drawGlow(int x, int y, int R, C3 c, float strength) {
+  const Mask& m = getMask(5000 + R, 2 * R + 2, [&](float cx, float cy) { aaGlow(cx, cy, R, c, 1.0f); });
+  drawMask(x, y, m, c, strength, true);
 }
 
 static void drawArrow(float x, float y, float bearingDeg, float len, C3 c) {
@@ -533,15 +637,20 @@ static void drawVenue(M5Canvas& g, float range) {
   }
 }
 
+String radarProfile;
+
 // ---------------- レーダー画面 ----------------
 void drawRadar(M5Canvas& g, int64_t now) {
   uint32_t ms = millis();
+  uint32_t tb = micros();
   beginFrame(g, true);
+  uint32_t tc = micros();
   float range = RANGES[settings.rangeIdx];
 
   float sweep = settings.sweep ? fmodf(ms / 4000.0f * 360.0f, 360.0f) : -1;
-  drawVenue(g, range);
+  uint32_t t0 = micros();
   if (sweep >= 0) drawSweep(sweep);
+  uint32_t t1 = micros();
 
   // ビーコン
   buildBlips(now);
@@ -557,8 +666,8 @@ void drawRadar(M5Canvas& g, int64_t now) {
     if (it.seen) glow *= 0.5f;
     C3 base = favC3(it.fav);
     C3 c = c3k(base, glow);
-    if (delta < 40) aaGlow(bl.x, bl.y, 22, base, 0.55f * (1.0f - delta / 40.0f));  // 走査線が触れた瞬間に光る
-    else aaGlow(bl.x, bl.y, 16, base, 0.12f * glow);
+    if (delta < 40) drawGlow(bl.x, bl.y, 22, base, 0.55f * (1.0f - delta / 40.0f));  // 走査線が触れた瞬間に光る
+    else drawGlow(bl.x, bl.y, 16, base, 0.12f * glow);
     drawShape(g, bl.x, bl.y, s, c, 10, blink);
     if (it.seen) drawCheck(bl.x + 12, bl.y - 10, c3(90, 255, 120));
     if (bl.members.size() > 1) txt(g, String((int)bl.members.size()), bl.x + 11, bl.y + 12, 16, c3(220, 255, 220));
@@ -635,6 +744,14 @@ void drawRadar(M5Canvas& g, int64_t now) {
     }
   }
   txt(g, where, CX, 432, 16, c3(170, 200, 170), AL_CENTER);
+  uint32_t te = micros();
+  // 重さの内訳（100フレームの平均、ms×10）を実機のシリアルで見るため
+  static uint32_t sCopy = 0, sSweep = 0, sRest = 0, n = 0;
+  sCopy += tc - tb; sSweep += t1 - t0; sRest += (te - tb) - (tc - tb) - (t1 - t0);
+  if (++n == 100) {
+    radarProfile = "copy=" + String((int)(sCopy / 10000)) + " sweep=" + String((int)(sSweep / 10000)) + " rest=" + String((int)(sRest / 10000)) + " (x0.1ms)";
+    sCopy = sSweep = sRest = n = 0;
+  }
 }
 
 // ---------------- 次の出番リスト ----------------
