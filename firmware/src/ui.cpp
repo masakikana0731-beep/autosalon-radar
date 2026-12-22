@@ -533,17 +533,27 @@ static void drawSweep(float sweepDeg) {
     const uint16_t* al = angLut + y * PW;
     uint16_t* prow = PB + y * PW;
     const uint16_t* lrow = layerBuf + y * PW;
+    const uint8_t* drow = distLut + y * PW;
     for (int x = xa; x <= xb; x++) {
       uint32_t behind = (s16 - al[x]) & 0xFFFF;  // 走査線からどれだけ後ろか
       uint16_t bg = lrow[x];
       int a = behind > trail16 ? 0 : fade[(behind << 8) / trail16];
-      if (!a) { prow[x] = bg; continue; }
+      // 走査線そのもの（なめらかな細い線）: 線までの距離 ≒ 中心からの距離 × 角度の差
+      uint32_t near16 = behind < 32768 ? behind : 65536 - behind;
+      int edge = 0;
+      if (near16 < 1200) {
+        float perp = drow[x] * (near16 * (6.2831853f / 65536.0f));
+        float cov = 1.3f - perp;  // 線幅 約1.6px
+        if (cov > 0) edge = cov >= 1 ? 255 : (int)(cov * 255);
+      }
+      if (!a && !edge) { prow[x] = bg; continue; }
       int r, g, b;
       unpack(bg, r, g, b);
-      prow[x] = pack(min(255, r + ((col.r * a) >> 8)), min(255, g + ((col.g * a) >> 8)), min(255, b + ((col.b * a) >> 8)));
+      r = min(255, r + ((col.r * a) >> 8)); g = min(255, g + ((col.g * a) >> 8)); b = min(255, b + ((col.b * a) >> 8));
+      if (edge) { r += ((170 - r) * edge) >> 8; g += ((255 - g) * edge) >> 8; b += ((190 - b) * edge) >> 8; }
+      prow[x] = pack(r, g, b);
     }
   }
-  aaLine(CX, CY, CX + R_PLOT * sinf(a1), CY - R_PLOT * cosf(a1), 1.6f, c3(170, 255, 190));
 }
 
 // ---------------- 記号 ----------------
