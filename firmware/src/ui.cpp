@@ -165,6 +165,17 @@ static int clipR = 0;                    // >0 のとき中心からこの半径
 static uint8_t* MB = nullptr;
 static int MW = 0, MH = 0;
 
+// 前のフレームで描いた範囲だけを背景から戻す（全画面のコピーはPSRAMで遅いため）
+struct DRect { int x0, y0, x1, y1; };
+static std::vector<DRect> dirtyCur;
+static uint16_t* frameBuf = nullptr;
+static void markDirty(int x0, int y0, int x1, int y1) {
+  if (MB || !frameBuf || PB != frameBuf) return;
+  x0 = max(0, x0); y0 = max(0, y0); x1 = min(PW - 1, x1); y1 = min(PH - 1, y1);
+  if (x0 > x1 || y0 > y1) return;
+  dirtyCur.push_back({x0, y0, x1, y1});
+}
+
 // a: 0〜1 の不透明度で上に重ねる
 static inline void blend(int x, int y, C3 c, float a) {
   if (a <= 0.003f) return;
@@ -194,6 +205,7 @@ static inline void addLight(int x, int y, C3 c, float a) {
 
 static void aaDisc(float cx, float cy, float r, C3 c, float alpha = 1) {
   int x0 = floorf(cx - r - 1), x1 = ceilf(cx + r + 1), y0 = floorf(cy - r - 1), y1 = ceilf(cy + r + 1);
+  markDirty(x0, y0, x1, y1);
   for (int y = y0; y <= y1; y++)
     for (int x = x0; x <= x1; x++) {
       float d = hypotf(x - cx, y - cy);
@@ -204,6 +216,7 @@ static void aaDisc(float cx, float cy, float r, C3 c, float alpha = 1) {
 static void aaRing(float cx, float cy, float r, float w, C3 c, float alpha = 1) {
   float ro = r + w / 2 + 1;
   int x0 = floorf(cx - ro), x1 = ceilf(cx + ro), y0 = floorf(cy - ro), y1 = ceilf(cy + ro);
+  markDirty(x0, y0, x1, y1);
   for (int y = y0; y <= y1; y++)
     for (int x = x0; x <= x1; x++) {
       float d = fabsf(hypotf(x - cx, y - cy) - r);
@@ -216,6 +229,7 @@ static void aaLine(float xa, float ya, float xb, float yb, float w, C3 c, float 
   int x0 = floorf(min(xa, xb) - hw - 1), x1 = ceilf(max(xa, xb) + hw + 1);
   int y0 = floorf(min(ya, yb) - hw - 1), y1 = ceilf(max(ya, yb) + hw + 1);
   float dx = xb - xa, dy = yb - ya, L2 = dx * dx + dy * dy;
+  markDirty(x0, y0, x1, y1);
   for (int y = y0; y <= y1; y++)
     for (int x = x0; x <= x1; x++) {
       float t = L2 > 0 ? constrain(((x - xa) * dx + (y - ya) * dy) / L2, 0.0f, 1.0f) : 0;
@@ -228,6 +242,7 @@ static void aaLine(float xa, float ya, float xb, float yb, float w, C3 c, float 
 static void aaPoly(const float* px, const float* py, int n, C3 c, float alpha = 1) {
   float minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
   for (int i = 0; i < n; i++) { minx = min(minx, px[i]); maxx = max(maxx, px[i]); miny = min(miny, py[i]); maxy = max(maxy, py[i]); }
+  markDirty(floorf(minx), floorf(miny), ceilf(maxx), ceilf(maxy));
   for (int y = floorf(miny); y <= ceilf(maxy); y++)
     for (int x = floorf(minx); x <= ceilf(maxx); x++) {
       int hit = 0;
@@ -271,6 +286,7 @@ static const Mask& getMask(int key, int size, F draw) {
 
 static void drawMask(int cx, int cy, const Mask& m, C3 c, float mul = 1, bool additive = false) {
   int x0 = cx - m.w / 2, y0 = cy - m.h / 2;
+  markDirty(x0, y0, x0 + m.w - 1, y0 + m.h - 1);
   int ia = (int)(mul * 256);
   for (int y = 0; y < m.h; y++) {
     int py = y0 + y;
@@ -363,6 +379,7 @@ static void txt(M5Canvas& g, const String& s, int x, int y, int size, C3 c, Alig
   int pad = (int)roundf(3 * zoom);
   int w = sp->width() - 2 * pad;
   int left = al == AL_LEFT ? x : (al == AL_CENTER ? x - w / 2 : x - w);
+  markDirty(left - pad, y - sp->height() / 2, left - pad + sp->width() - 1, y - sp->height() / 2 + sp->height() - 1);
   sp->pushSprite(&g, left - pad, y - sp->height() / 2, TFT_BLACK);
 }
 
@@ -420,6 +437,7 @@ static void buildLayers(M5Canvas& g) {
 }
 
 static void drawVenue(M5Canvas& g, float range);
+static bool layerChanged = false;
 static M5Canvas* radarLayer = nullptr;  // レーダー背景＋会場の枠（現在地・レンジが変わったときだけ描き直す）
 static String radarKey;
 
@@ -441,17 +459,31 @@ static void beginFrame(M5Canvas& g, bool radar) {
       bindTarget(*radarLayer);
       drawVenue(*radarLayer, range);
       radarKey = key;
+      layerChanged = true;
     }
     layer = radarLayer;
   }
-  memcpy(g.getBuffer(), layer->getBuffer(), (size_t)g.width() * g.height() * 2);
+  static M5Canvas* lastLayer = nullptr;
+  uint16_t* dst = (uint16_t*)g.getBuffer();
+  const uint16_t* src = (const uint16_t*)layer->getBuffer();
+  int w = g.width();
+  if (layer != lastLayer || layerChanged || dst != frameBuf) {
+    memcpy(dst, src, (size_t)w * g.height() * 2);  // 画面が切り替わったときだけ全体を戻す
+  } else {
+    for (auto& r : dirtyCur)
+      for (int y = r.y0; y <= r.y1; y++) memcpy(dst + y * w + r.x0, src + y * w + r.x0, (size_t)(r.x1 - r.x0 + 1) * 2);
+  }
+  lastLayer = layer;
+  layerChanged = false;
+  dirtyCur.clear();
   bindTarget(g);
+  frameBuf = dst;
 }
 
 // スイープの光（尾を引いて減衰）。画素ごとに方位を表から引いて色を決めるので段差が出ない
 static void drawSweep(float sweepDeg) {
   if (!angLut || !distLut) return;
-  const float TRAIL = 75.0f;
+  const float TRAIL = 60.0f;
   const C3 col = {40, 255, 90};
   float a1 = sweepDeg * DEG_TO_RAD, a0 = (sweepDeg - TRAIL) * DEG_TO_RAD;
   // 扇形を囲む範囲だけ調べる
@@ -471,6 +503,7 @@ static void drawSweep(float sweepDeg) {
   }
   int x0 = max(0, (int)(CX + minx) - 1), x1 = min(PW - 1, (int)(CX + maxx) + 1);
   int y0 = max(0, (int)(CY + miny) - 1), y1 = min(PH - 1, (int)(CY + maxy) + 1);
+  markDirty(x0, y0, x1, y1);
   uint32_t s16 = (uint32_t)(fmodf(sweepDeg, 360.0f) / 360.0f * 65536.0f) & 0xFFFF;
   const uint32_t trail16 = (uint32_t)(TRAIL / 360.0f * 65536.0f);
   // 後ろへの距離→明るさ(0〜255)の表
@@ -686,6 +719,7 @@ void drawRadar(M5Canvas& g, int64_t now) {
   auto ringLabel = [&](const String& s, float r) {
     int x = CX - (r - 14) * 0.7071f, y = CY - (r - 14) * 0.7071f;
     int w = txtWidth(s, 16) + 8;
+    markDirty(x - w / 2, y - 9, x + w / 2 + 1, y + 9);
     g.fillSmoothRoundRect(x - w / 2, y - 9, w, 18, 5, rgb(0, 18, 6));
     txt(g, s, x, y, 16, LABEL, AL_CENTER);
   };
@@ -827,6 +861,7 @@ void drawOverlay(M5Canvas& g, int64_t now) {
     int n = min<int>(popupIdx.size(), 3);
     int h = 20 + n * 52;
     int y0 = CY - h / 2;
+    markDirty(CX - 177, y0 - 2, CX + 177, y0 + h + 2);
     g.fillSmoothRoundRect(CX - 176, y0 - 1, 352, h + 2, 13, rgb(90, 255, 120));
     g.fillSmoothRoundRect(CX - 175, y0, 350, h, 12, rgb(0, 30, 10));
     for (int k = 0; k < n; k++) {
@@ -839,6 +874,7 @@ void drawOverlay(M5Canvas& g, int64_t now) {
   }
   if ((int32_t)(lastMsgUntil - millis()) > 0) {
     int w = min<int>(txtWidth(lastMsg, 16) + 24, 380);
+    markDirty(CX - w / 2 - 1, 97, CX + w / 2 + 1, 129);
     g.fillSmoothRoundRect(CX - w / 2, 98, w, 30, 8, rgb(40, 40, 0));
     txt(g, lastMsg, CX, 113, 16, c3(255, 230, 120), AL_CENTER);
   }

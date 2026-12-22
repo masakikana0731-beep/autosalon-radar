@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.3.1";
+const char* FW_VERSION = "0.3.2";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;

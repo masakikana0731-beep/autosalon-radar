@@ -107,6 +107,22 @@ int main(int argc, char** argv) {
   popupIdx.clear();
   drawStatus(s, g_previewNow); save(s, outDir + "status_demo.ppm");
 
+  // 差分で戻す描画が、毎回全部描いたときと同じになるか確かめる
+  {
+    settings.rangeIdx = 2;
+    M5Canvas a, b;
+    a.setColorDepth(16); a.createSprite(W, H);
+    b.setColorDepth(16); b.createSprite(W, H);
+    int64_t T = 1000 + 61 * 137;
+    g_ms = T; drawRadar(b, g_previewNow); drawOverlay(b, g_previewNow);  // 全体を描いた正解
+    for (int f = 0; f <= 60; f++) { g_ms = 1000 + f * 137; if (f == 30) { popupIdx = {0}; popupUntil = g_ms + 500; } drawRadar(a, g_previewNow); drawOverlay(a, g_previewNow); }
+    g_ms = T; drawRadar(a, g_previewNow); drawOverlay(a, g_previewNow);  // 前のフレームとの差分で描いたもの
+    int diff = 0;
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (a.readPixel(x, y) != b.readPixel(x, y)) diff++;
+    printf("dirty-check: %d pixels differ\n", diff);
+    popupIdx.clear();
+  }
+
   // 2) 実データ（読むだけ）
   if (argc > 1) {
     std::ifstream f(argv[1]);
