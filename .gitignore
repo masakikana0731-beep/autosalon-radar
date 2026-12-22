@@ -8,3 +8,4 @@ firmware/tools/preview/out/
 # 実機のバックアップは個人の機器の中身なので入れない
 backup/
 *.bin
+web/test/watch

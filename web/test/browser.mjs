@@ -1,0 +1,82 @@
+// ブラウザで通しの確認。BLEの代わりに、PCで動かしたStopWatchの受信プログラム（./watch）へつなぐ。
+// 使い方: node browser.mjs [スクショの保存先]   （playwright が必要）
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
+const out = process.argv[2], root = new URL('../../', import.meta.url).pathname;
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json' };
+const srv = createServer(async (q, r) => { let f = decodeURI(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; try { const b = await readFile(root + f); r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'text/plain' }).end(b); } catch { r.writeHead(404).end(); } });
+await new Promise(r => srv.listen(0, r));
+const url = `http://localhost:${srv.address().port}/web/`;
+
+const w = spawn(new URL('./watch', import.meta.url).pathname, [root + 'data/venue.json']);
+const rl = createInterface({ input: w.stdout })[Symbol.asyncIterator]();
+let chain = Promise.resolve();
+const cmd = s => chain = chain.then(async () => { w.stdin.write(s + '\n'); const o = []; for (;;) { const l = (await rl.next()).value; if (l === '.') return o; o.push(l); } });
+
+const b = await chromium.launch({ executablePath: process.env.CHROME });
+const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+await ctx.exposeFunction('watchCmd', cmd);
+await ctx.addInitScript(() => {
+  const st = new EventTarget(), dv = new EventTarget(); let on = false;
+  const view = s => new DataView(new TextEncoder().encode(s).buffer);
+  const fire = l => { for (const x of l) if (x[0] === 'N' && on) { st.value = view(x.slice(2)); st.dispatchEvent(new Event('characteristicvaluechanged')); } };
+  st.startNotifications = async () => {}; st.readValue = async () => view((await watchCmd('R'))[0].slice(2));
+  const rx = { writeValueWithResponse: async p => { if (!on) throw new Error('切断'); fire(await watchCmd('W ' + [...p].map(x => x.toString(16).padStart(2, '0')).join(''))); if (p[0] === 3) setTimeout(async () => fire(await watchCmd('L')), 60); } };
+  const gatt = { connect: async () => { if (window.far) throw new Error('届かない'); on = true; await watchCmd('C'); return { getPrimaryService: async () => ({ getCharacteristic: async u => u.includes('0002') ? rx : st }) }; }, disconnect: () => { if (on) { on = false; watchCmd('D'); dv.dispatchEvent(new Event('gattserverdisconnected')); } } };
+  Object.assign(dv, { id: 'w1', name: 'AS-Radar-TEST', gatt }); window.dropWatch = () => gatt.disconnect();
+  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dv } });
+});
+const page = await ctx.newPage(), errs = [];
+page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
+const shot = async (n, full) => { await page.waitForTimeout(250); const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(over <= 0, `${n} 横にはみ出し ${over}`); if (out) await page.screenshot({ path: `${out}/${n}.png`, fullPage: !!full }); };
+const tab = t => page.click(`nav [data-t=${t}]`);
+const synced = () => page.waitForFunction(() => document.querySelector('#pillText').textContent === 'StopWatch 反映済み', null, { timeout: 15000 });
+const seenOnWatch = async re => { const l = await cmd('S 1800000000'); return l.filter(x => re.test(x)); };
+let n = 0; const ok = s => console.log(`ok ${++n} ${s}`);
+
+await page.goto(url); await page.waitForSelector('#next li');
+await shot('01_first');
+await page.click('#where'); await shot('02_where'); await page.click('[data-h="4"]'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3600); await shot('03_radar');
+ok('現在地を選べる');
+await tab('watch'); await page.click('#connect'); await synced(); await shot('04_watch', true);
+assert.equal((await seenOnWatch(/^I/)).length, 81); ok('つなぐだけで81件が本体に入る');
+await tab('list'); await shot('05_list');
+await page.fill('#q', '808'); const c = await page.locator('#list li').count(); assert.equal(c, 6); await page.fill('#q', '');
+await page.click('#pickMode'); const nm = await page.textContent('#card b'); await shot('06_pick');
+const bx = await page.locator('#card').boundingBox(); await page.mouse.move(200, bx.y + 200); await page.mouse.down(); await page.mouse.move(200, bx.y + 60, { steps: 4 }); await page.mouse.up();
+assert.notEqual(await page.textContent('#card b'), nm); await page.click('#pickBody [data-x]'); await page.waitForTimeout(900); await synced(); ok('お気に入り選び・検索'); await tab('radar'); await page.click('#planDay [data-v="2027-01-16"]'); assert.ok(await page.locator('#next .head').count() >= 2); await shot('06b_plan', true); await page.click('#planDay [data-v=""]'); await tab('list'); ok('日ごとの回る順');
+// 時間を直すと本体にも届く
+await page.click('#list li >> nth=0 >> .who'); await shot('07_detail');
+const name = await page.textContent('#sheet h3'); await page.click('[data-b=edit]');
+await page.selectOption('#e-date', '2027-01-15'); await page.fill('#e-start', '11:30'); await page.selectOption('#e-hall', 'ホール5'); await page.fill('#e-no', '555'); await shot('08_edit'); await page.click('#form .main');
+await page.waitForTimeout(900); await synced(); assert.ok((await seenOnWatch(/\|中5\|5\|1\|/)).length > 0); ok(`時間・場所を直すと本体に届く（${name}）`);
+// ブースの場所を付ける
+await page.click('#list li >> nth=0 >> .who'); if (await page.locator('[data-b=place]').count() === 0) { await page.click('[data-x]'); await page.fill('#q', '555'); await page.click('#list .who'); }
+await page.click('[data-b=place]'); await page.waitForTimeout(200);
+const before = await seenOnWatch(/^I/); await page.locator('[data-hall="5"] > rect').click({ position: { x: 14, y: 90 } }); await page.waitForTimeout(900); await synced(); await shot('09_map', true);
+assert.notDeepEqual(await seenOnWatch(/^I/), before); ok('ブースの場所を付けると本体の位置が変わる');
+await page.click('[data-hall="1"] > rect'); await shot('10_hall'); await page.click('#hereBtn'); await page.waitForTimeout(900); await synced();
+assert.equal(JSON.parse((await cmd('R'))[0].slice(2)).area, '1'); ok('地図から現在地を変えると本体も変わる');
+// 切れている間の変更が、つなぎ直しで届く
+await tab('list'); await page.fill('#q', ''); await page.evaluate(() => { window.far = true; dropWatch(); }); await page.click('#list .tick >> nth=0'); await page.waitForTimeout(500);
+assert.equal(await page.textContent('#pillText'), 'つなぎ直し中'); await page.evaluate(() => { window.far = false; }); await synced(); ok('切れても自動でつなぎ直して、間の変更を送る');
+// 待機画面
+const jpg = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1000; const g = c.getContext('2d'), s = g.createLinearGradient(0, 0, 0, 1000); s.addColorStop(0, '#1b2a5a'); s.addColorStop(.6, '#ff8a4a'); s.addColorStop(1, '#ffd38a'); g.fillStyle = s; g.fillRect(0, 0, 1600, 1000); g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(800, 560, 130, 0, 7); g.fill(); g.fillStyle = '#1a1626'; g.beginPath(); g.moveTo(0, 1000); g.lineTo(0, 760); g.lineTo(500, 560); g.lineTo(900, 780); g.lineTo(1300, 600); g.lineTo(1600, 740); g.lineTo(1600, 1000); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
+await tab('watch'); await page.setInputFiles('#photo', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(jpg, 'base64') });
+await page.locator('.crop').scrollIntoViewIfNeeded(); await page.fill('#zoom', '1.4'); await page.click('#sendPhoto'); await page.waitForFunction(() => /待機画面に入れました/.test(document.querySelector('#toast').textContent), null, { timeout: 20000 });
+await page.evaluate(() => document.querySelector('.crop').scrollIntoView({ block: 'center' })); await shot('11_photo'); assert.equal(JSON.parse((await cmd('R'))[0].slice(2)).standby, true); ok('画像を切り抜いて送れる');
+await page.click('#clearPhoto'); await page.waitForTimeout(600); assert.equal(JSON.parse((await cmd('R'))[0].slice(2)).standby, false); ok('画像を消せる');
+await page.click('#presets [data-i="1"]'); await page.click('#sendTheme'); await page.waitForTimeout(500); await tab('radar'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3000); await shot('12_amber');
+for (const l of ['day', 'pink']) { await tab('watch'); await page.selectOption('#look', l); await tab('list'); await shot('13_' + l); }
+// 読み直しても残る・オフライン
+const favs = () => page.evaluate(() => JSON.parse(localStorage['autosalon-radar.v1']).my); const f0 = await favs();
+await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('#list li'); await ctx.setOffline(true); srv.closeAllConnections(); srv.close();
+await page.reload(); await page.waitForSelector('#list li[data-id]'); assert.equal(await page.locator('#list li').count(), 81); assert.deepEqual(await favs(), f0); ok('電波なしで開き直しても81件とお気に入りが残る');
+await page.setViewportSize({ width: 340, height: 640 }); for (const t of ['radar', 'list', 'map', 'watch']) { await tab(t); await shot('14_small_' + t); } ok('幅340でもはみ出さない');
+const real = errs.filter(e => !/ERR_|Failed to (load|fetch)/.test(e)); assert.deepEqual(real, []); ok('画面のエラーなし');
+await b.close(); w.stdin.end(); process.exit(0);

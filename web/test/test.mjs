@@ -1,0 +1,61 @@
+// スマホツールの部品と、StopWatchの受信プログラム（PCで動かしたもの）を突き合わせる。先に make すること。
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import * as M from '../model.js';
+import { packets, KIND_STANDBY } from '../ble.js';
+
+const json = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
+const data = json('../../data/appearances.json'), venue = json('../../data/venue.json');
+const p = spawn(new URL('./watch', import.meta.url).pathname, [new URL('../../data/venue.json', import.meta.url).pathname]);
+const rl = createInterface({ input: p.stdout })[Symbol.asyncIterator]();
+async function cmd(s) { p.stdin.write(s + '\n'); const out = []; for (;;) { const l = (await rl.next()).value; if (l === '.') return out; out.push(l); } }
+const hex = b => Buffer.from(b).toString('hex');
+const push = async (bytes, kind) => { const o = []; for (const k of packets(bytes, kind)) o.push(...await cmd('W ' + hex(k))); return o; };
+const enc = o => new TextEncoder().encode(JSON.stringify(o));
+const last = o => JSON.parse(o.at(-1).slice(2));
+let n = 0; const ok = s => console.log(`ok ${++n} ${s}`);
+
+await cmd('C');
+assert.deepEqual(JSON.parse((await cmd('R'))[0].slice(2)).caps, ['theme', 'standby']); ok('接続直後に機能一覧が読める');
+
+// 本番データに、時刻あり・日またぎ前後・ブース位置ありの例を足して送る
+const extra = [['ホール5', '15:00', '15:45'], ['西ホール', '10:05', null], ['中ホール', '23:50', null], [null, null, null]].map(([hall, startTime, endTime], i) => ({ id: 500 + i, personName: 'テスト' + i, boothName: 'テスト', boothNumber: i ? null : '514', hall, eventDate: '2027-01-15', startTime, endTime, favoriteLevel: i % 4, status: 'unconfirmed' }));
+const items = M.applyMine({ appearances: [...data.appearances, ...extra] }, {});
+const v2 = { ...venue, booths: [{ id: '514', kind: 'booth', hall: '5', x0: 250, y0: 20, x1: 260, y1: 30 }] };
+await push(enc({ clock: 1800000000, venue: v2, appearances: M.watchItems(items), location: { booth: '514' } }));
+const r = last(await cmd('L'));
+assert.equal(r.items, items.length); assert.equal(r.area, '514'); ok(`${items.length}件・会場・現在地が反映される`);
+
+// 判定が本体と1件ずつ同じか
+const SH = ['live', 'soon30', 'soon60', 'later', 'unknown', 'ended']; let c = 0;
+for (const t of ['2027-01-14 12:00', '2027-01-15 09:20', '2027-01-15 10:04', '2027-01-15 14:15', '2027-01-15 14:31', '2027-01-15 15:00', '2027-01-15 15:31', '2027-01-15 15:45', '2027-01-16 00:01', '2027-01-16 13:00', '2027-01-18 00:00']) {
+  const now = M.epochJst(...t.split(' '));
+  for (const l of await cmd('S ' + now)) {
+    const [id, sh, rem, hall, hid, has, x, y] = l.slice(2).split('|'), it = items.find(i => i.id === +id), pos = M.placeOf(it, v2);
+    assert.deepEqual([M.shapeOf(it, now), M.remainText(it, now), M.shortHall(it), M.hallId(it.hall), !!pos], [SH[sh], rem, hall, hid, has === '1'], `${t} ${it.personName}`);
+    if (pos) assert.ok(Math.abs(pos.x - x) <= 1 && Math.abs(pos.y - y) <= 1);
+    c++;
+  }
+}
+ok(`出番の形・残り時間・ホール・位置が本体と一致（${c}通り）`);
+
+const img = new Uint8Array(70000).map((_, i) => i * 7); img.set([0xFF, 0xD8, 0xFF]);
+await push(img, KIND_STANDBY); const s = last(await cmd('L'));
+assert.equal(s.st, 'ok'); assert.equal(s.standby, true); ok('画像70KBが届く');
+
+await push(enc({ clock: 1 })); assert.match((await push(enc({ clock: 2 }))).at(-1), /処理中/); await cmd('L'); ok('返事を待たずに続けて送ると本体が断る（だから待つ）');
+const bad = [...packets(enc({ clock: 1 }))]; bad[1][7] ^= 1; let o = []; for (const k of bad) o.push(...await cmd('W ' + hex(k)));
+assert.match(o.at(-1), /CRC/); assert.equal((await cmd('L')).length, 0); ok('壊れたデータは反映されない');
+
+// 取り込みの規則
+const old = { appearances: [{ id: 1, personName: 'A', boothName: 'X', eventDate: null, startTime: null, favoriteLevel: 2, hall: '西ホール1' }] };
+const m = M.mergeData(old, { appearances: [{ id: 9, personName: 'A', boothName: 'X', eventDate: '2027-01-15', startTime: '11:00', favoriteLevel: 0, hall: null }, { id: 1, personName: 'B', boothName: 'Y', favoriteLevel: 1 }] }).data.appearances;
+assert.equal(m.length, 2); assert.equal(m[0].startTime, '11:00'); assert.equal(m[0].favoriteLevel, 2); assert.equal(m[0].hall, '西ホール1'); assert.notEqual(m[1].id, 1); ok('取り込み: nullで消えない・お気に入りは下がらない・番号が重ならない');
+const mv = M.applyMine({ appearances: [{ id: 7, personName: 'A', boothName: 'X' }, { id: 1, personName: 'C', boothName: 'Z' }] }, { 1: { name: 'A', booth: 'X', fav: 3 } });
+assert.deepEqual(mv.map(i => i.favoriteLevel), [3, 0]); ok('データの番号が振り直されても、お気に入りが別の人に移らない');
+const self = M.mergeData(data, data); assert.deepEqual([self.added, self.updated], [0, 0]); ok('同じデータを取り込んでも増えない');
+const pl = M.planDay([['A', 'ホール1', '11:00', '11:30'], ['B', 'ホール8', '11:35', null], ['C', 'ホール8', '11:50', null], ['D', 'ホール3', null, null], ['E', 'ホール5', null, null], ['F', null, null, null]].map(([personName, hall, startTime, endTime]) => ({ personName, boothName: '', hall, startTime, endTime, eventDate: '2027-01-15', favoriteLevel: 1 })), venue, { x: 270, y: 56 }, '2027-01-15', M.epochJst('2027-01-15', '10:00'));
+assert.match(pl.timed[1].warn, /歩いて/); assert.match(pl.timed[2].warn, /重なります/); assert.deepEqual(pl.route.map(i => i.personName), ['E', 'D']); assert.equal(pl.lost.length, 1); ok('回る順: かぶり・歩く時間の注意と、近い順');
+p.stdin.end(); console.log('全部通りました');
