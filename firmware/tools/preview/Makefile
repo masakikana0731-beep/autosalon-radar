@@ -10,8 +10,8 @@ CFLAGS = -O1 -I$(M5GFX)/src -w
 LGFX_CPP = $(M5GFX)/src/M5GFX.cpp $(LG)/v1/lgfx_v1.cpp $(LG)/v1/lgfx_v1_panel.cpp $(LG)/v1/lgfx_fonts.cpp $(LG)/v1/LGFXBase.cpp $(LG)/v1/lgfx_v1_platforms.cpp $(LG)/v1/lgfx_v1_touch.cpp
 LGFX_C = $(LG)/utility/lgfx_tjpgd.c $(LG)/utility/lgfx_pngle.c $(LG)/utility/lgfx_qoi.c $(LG)/utility/lgfx_miniz.c $(LG)/utility/lgfx_qrcode.c $(LG)/Fonts/IPA/lgfx_font_japan.c $(wildcard $(LG)/Fonts/efont/*.c)
 
-preview: preview.cpp $(SRC)/ui.cpp $(SRC)/model.cpp build/lgfx.a
-	$(CXX) $(CXXFLAGS) preview.cpp $(SRC)/ui.cpp $(SRC)/model.cpp build/lgfx.a -lSDL2 -lpthread -o $@
+preview: preview.cpp $(SRC)/ui.cpp $(SRC)/model.cpp $(SRC)/theme.cpp build/lgfx.a
+	$(CXX) $(CXXFLAGS) preview.cpp $(SRC)/ui.cpp $(SRC)/model.cpp $(SRC)/theme.cpp build/lgfx.a -lSDL2 -lpthread -o $@
 
 build/lgfx.a: $(LGFX_CPP) $(LGFX_C)
 	mkdir -p build

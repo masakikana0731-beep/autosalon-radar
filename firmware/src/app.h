@@ -1,6 +1,7 @@
 // 本体（main.cpp）と描画（ui.cpp）で共有する状態の宣言。
 #pragma once
 #include "model.h"
+#include "theme.h"
 #include <vector>
 #include <time.h>
 
@@ -13,6 +14,7 @@ struct Settings {
   bool chargeFast = true;    // true: 充電425mA / false: 185mA（工場出荷）
   bool autoOff = true;       // 腕を下げたら/無操作で消灯
   bool sweep = true;         // スイープアニメーション
+  uint8_t themeIdx = 0;      // 見た目（0〜NPRESETS-1 = 用意したセット、NPRESETS = スマホから送ったカスタム）
 };
 
 enum class Screen : uint8_t { Radar, List, Status };
@@ -38,7 +40,8 @@ extern std::vector<int> popupIdx;
 extern uint32_t popupUntil;
 extern std::vector<Blip> blips;
 extern int W, H, CX, CY;
-extern String radarProfile;  // 描画の重さの内訳（シリアル表示用）
+extern String radarProfile;
+extern bool hasCustomTheme;  // スマホから送った見た目が保存されているか  // 描画の重さの内訳（シリアル表示用）
 
 extern const float RANGES[];
 extern const int NRANGES;

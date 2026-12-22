@@ -40,6 +40,13 @@
 </section>
 
 <section>
+  <div>見た目（テーマ）: キーは docs/ui-theme.md。送ったキーだけ既定から変わる</div>
+  <textarea id="theme" rows="4" style="width:100%;font-family:monospace;background:#0b1a0e;color:#e8ffe9" placeholder='{"sweep":"#ffa020","sizeName":28,"showNearest":false}'></textarea>
+  <button id="sendTheme" disabled>見た目を送る</button>
+  <button id="resetTheme" disabled>見た目を既定に戻す</button>
+</section>
+
+<section>
   <table><thead><tr><th>名前</th><th>ホール</th><th>日・開始</th><th>Lv</th><th>見た</th></tr></thead><tbody id="rows"></tbody></table>
 </section>
 
@@ -64,7 +71,7 @@ function setConnected(on) {
   $('state').textContent = on ? ('接続中: ' + (device && device.name)) : '未接続';
   $('connect').disabled = on;
   $('disconnect').disabled = !on;
-  for (const id of ['sendAll', 'sendLoc', 'sendClock']) $(id).disabled = !on;
+  for (const id of ['sendAll', 'sendLoc', 'sendClock', 'sendTheme', 'resetTheme']) $(id).disabled = !on;
 }
 
 function fillAreas(areas) {
@@ -211,6 +218,16 @@ $('sendLoc').addEventListener('click', async () => {
 
 $('sendClock').addEventListener('click', async () => {
   try { await sendJson({ clock: nowSec() }); } catch (err) { log('送信失敗: ' + err.message); }
+});
+
+$('sendTheme').addEventListener('click', async () => {
+  let t;
+  try { t = JSON.parse($('theme').value || '{}'); } catch (err) { log('テーマのJSONが読めません: ' + err.message); return; }
+  try { await sendJson({ theme: t }); } catch (err) { log('送信失敗: ' + err.message); }
+});
+
+$('resetTheme').addEventListener('click', async () => {
+  try { await sendJson({ theme: null }); } catch (err) { log('送信失敗: ' + err.message); }
 });
 
 if (!navigator.bluetooth) log('このブラウザはWeb Bluetoothに対応していません（AndroidのChromeを使ってください）');

@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.3.4";
+const char* FW_VERSION = "0.4.0";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -92,6 +92,7 @@ static void saveSettings() {
   d["chargeFast"] = settings.chargeFast;
   d["autoOff"] = settings.autoOff;
   d["sweep"] = settings.sweep;
+  d["theme"] = settings.themeIdx;
   String s;
   serializeJson(d, s);
   writeFileAtomic("/settings.json", (const uint8_t*)s.c_str(), s.length());
@@ -109,6 +110,7 @@ static void loadSettings() {
     settings.chargeFast = d["chargeFast"] | true;
     settings.autoOff = d["autoOff"] | true;
     settings.sweep = d["sweep"] | true;
+    settings.themeIdx = constrain((int)(d["theme"] | 0), 0, NPRESETS);
   }
   heap_caps_free(b);
 }
@@ -313,6 +315,32 @@ static void loadVenue() {
   parseVenue(VENUE_DEFAULT_JSON, strlen(VENUE_DEFAULT_JSON), venue, err);
 }
 
+// 見た目。settings.themeIdx が用意したセットならそれを、カスタムなら /theme.json を既定値に重ねて使う
+bool hasCustomTheme = false;
+static Theme customTheme;
+
+static void loadCustomTheme() {
+  size_t n;
+  char* b = readFile("/theme.json", &n);
+  if (!b) return;
+  JsonDocument d(psramAllocator());
+  if (!deserializeJson(d, b, n) && d.is<JsonObjectConst>()) {
+    customTheme = Theme();
+    applyTheme(d.as<JsonObjectConst>(), customTheme);
+    hasCustomTheme = true;
+  } else toast("保存した見た目が壊れているため使わない", 4000);
+  heap_caps_free(b);
+}
+
+static void applyThemeIdx() {
+  if (settings.themeIdx >= NPRESETS && !hasCustomTheme) settings.themeIdx = 0;
+  if (settings.themeIdx >= NPRESETS) theme = customTheme;
+  else presetTheme(settings.themeIdx, theme);
+  themeVersion++;
+}
+
+static const char* themeName() { return presetName(settings.themeIdx); }
+
 // BLEで受け取った1メッセージを処理する
 static void handleMessage(char* buf, size_t len) {
   JsonDocument doc(psramAllocator());
@@ -337,6 +365,26 @@ static void handleMessage(char* buf, size_t len) {
       placeItems(items, venue);
       summary += "会場 ";
     }
+  }
+  if (root["theme"].is<JsonObjectConst>()) {
+    // 送られたキーだけ既定値から変える（前回送ったテーマには重ねない＝送った内容がそのまま今の見た目）
+    customTheme = Theme();
+    int n = applyTheme(root["theme"], customTheme);
+    hasCustomTheme = true;
+    String s;
+    serializeJson(root["theme"], s);
+    writeFileAtomic("/theme.json", (const uint8_t*)s.c_str(), s.length());
+    settings.themeIdx = NPRESETS;  // 送った見た目に切り替える（本体のボタンで用意したセットにも戻せる）
+    applyThemeIdx();
+    saveSettings();
+    summary += "見た目カスタム(" + String(n) + "項目) ";
+  } else if (root.containsKey("theme") && root["theme"].isNull()) {
+    hasCustomTheme = false;
+    LittleFS.remove("/theme.json");
+    settings.themeIdx = 0;
+    applyThemeIdx();
+    saveSettings();
+    summary += "見た目を標準に ";
   }
   if (root["appearances"].is<JsonArrayConst>()) {
     std::vector<Item> fresh;
@@ -493,6 +541,13 @@ static void handleInput() {
   if (wasOff) return;  // 消灯中の最初の操作は点灯だけ
 
   if (screen == Screen::Status) {
+    if (M5.BtnA.wasHold()) {  // 見た目を切り替える（用意したセット → カスタム（あれば）→ 最初へ）
+      int n = NPRESETS + (hasCustomTheme ? 1 : 0);
+      settings.themeIdx = (settings.themeIdx + 1) % n;
+      applyThemeIdx();
+      saveSettings();
+      toast(String("見た目: ") + themeName(), 1500);
+    }
     if (M5.BtnA.wasClicked()) { settings.brightIdx = (settings.brightIdx + 1) % NBRIGHTS; applyBrightness(); saveSettings(); }
     if (M5.BtnB.wasClicked()) { settings.chargeFast = !settings.chargeFast; applyChargeCurrent(); saveSettings(); toast(String("充電電流 ") + (settings.chargeFast ? "425mA" : "185mA")); }
     if (td.wasClicked()) {
@@ -559,6 +614,8 @@ void setup() {
 
   if (!LittleFS.begin(true)) Serial.println("LittleFS mount failed");
   loadSettings();
+  loadCustomTheme();
+  applyThemeIdx();
   applyBrightness();
   applyChargeCurrent();
   clockFromRtc();

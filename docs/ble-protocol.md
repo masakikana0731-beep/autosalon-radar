@@ -66,6 +66,7 @@ const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [
   - `{"x":210,"y":60}` … 会場座標（m）
   - `{"lat":35.64,"lng":140.03,"acc":25}` … GPS（補助。`venue.json` の `geo` が未設定のあいだは無視される）
 - `venue`: 会場の範囲データを差し替えるとき（ブース範囲を足したときなど）。
+- `theme`: 見た目（色・文字の大きさ・表示項目）を変えるとき。`null` で既定に戻す。キーは `docs/ui-theme.md`。
 
 ## 位置と方向の計算（StopWatch側）
 

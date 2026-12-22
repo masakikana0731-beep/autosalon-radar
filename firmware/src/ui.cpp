@@ -17,12 +17,8 @@ uint16_t scale565(uint8_t r, uint8_t g, uint8_t b, float k) {
   return rgb(r * k, g * k, b * k);
 }
 void favRGB(uint8_t fav, uint8_t& r, uint8_t& g, uint8_t& b) {
-  switch (fav) {
-    case 1: r = 70; g = 150; b = 255; break;   // 青
-    case 2: r = 255; g = 110; b = 190; break;  // ピンク
-    case 3: r = 255; g = 45; b = 45; break;    // 赤
-    default: r = 150; g = 150; b = 150; break; // 灰（お気に入りなし）
-  }
+  const C3& c = theme.fav[fav <= 3 ? fav : 0];  // 既定: Lv0灰 / Lv1青 / Lv2ピンク / Lv3赤（theme.h）
+  r = c.r; g = c.g; b = c.b;
 }
 
 void localTm(struct tm& out) {
@@ -133,7 +129,6 @@ static void buildBlips(int64_t now) {
 // 線・円・記号・文字の縁のギザギザを減らすため、画素ごとに覆われる割合で色を混ぜて描く。
 // 背景（円・リング・十字）は起動時に1回だけ描いておき、毎フレームはコピーするだけにする。
 
-struct C3 { uint8_t r, g, b; };
 static inline C3 c3(uint8_t r, uint8_t g, uint8_t b) { return {r, g, b}; }
 static inline C3 c3k(C3 c, float k) { k = constrain(k, 0.0f, 1.0f); return {(uint8_t)(c.r * k), (uint8_t)(c.g * k), (uint8_t)(c.b * k)}; }
 static inline uint16_t c565(C3 c) { return lgfx::color565(c.r, c.g, c.b); }
@@ -384,25 +379,36 @@ static void txt(M5Canvas& g, const String& s, int x, int y, int size, C3 c, Alig
 }
 
 // ---------------- 背景（1回だけ作る） ----------------
-static const C3 GRID = {0, 95, 30}, GRID_DIM = {0, 55, 18}, LABEL = {60, 190, 90};
 static M5Canvas* baseLayer = nullptr;   // レーダー背景
 static M5Canvas* plainLayer = nullptr;  // リスト・設定画面の背景
 static uint16_t* angLut = nullptr;      // 中心から見た方位（1周=65536）
 
+static uint32_t builtTheme = 0;  // 背景を作ったときのテーマ
+
+static void clearTextCache() {
+  for (auto& e : tcache) { e.spr->deleteSprite(); delete e.spr; }
+  tcache.clear();
+}
+
 static void buildLayers(M5Canvas& g) {
   int w = g.width(), h = g.height();
+  const C3 GRID = theme.grid, GRID_DIM = theme.gridDim;
   auto mk = [&](M5Canvas*& p) {
-    p = new M5Canvas();
-    p->setPsram(true);
-    p->setColorDepth(16);
-    p->createSprite(w, h);
+    if (!p) {
+      p = new M5Canvas();
+      p->setPsram(true);
+      p->setColorDepth(16);
+      p->createSprite(w, h);
+    }
     p->fillScreen(TFT_BLACK);
   };
   mk(baseLayer);
   mk(plainLayer);
-  angLut = (uint16_t*)heap_caps_malloc(w * h * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  distLut = (uint8_t*)heap_caps_malloc(w * h, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  for (int y = 0; y < h; y++)
+  builtTheme = themeVersion;
+  bool lutNew = !angLut;
+  if (!angLut) angLut = (uint16_t*)heap_caps_malloc(w * h * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!distLut) distLut = (uint8_t*)heap_caps_malloc(w * h, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (lutNew) for (int y = 0; y < h; y++)
     for (int x = 0; x < w; x++) {
       float dx = x - CX, dy = y - CY;
       float a = atan2f(dx, -dy);  // 北=0、時計回り
@@ -417,7 +423,8 @@ static void buildLayers(M5Canvas& g) {
     for (int x = 0; x < w; x++) {
       float d = hypotf(x - CX, y - CY);
       float k = 1.0f - d / R_OUTER;
-      C3 c = {0, (uint8_t)(10 + 16 * k), (uint8_t)(3 + 6 * k)};
+      const C3 &a = theme.bgEdge, &b = theme.bgCenter;
+      C3 c = {(uint8_t)(a.r + (b.r - a.r) * k), (uint8_t)(a.g + (b.g - a.g) * k), (uint8_t)(a.b + (b.b - a.b) * k)};
       blend(x, y, c, constrain(R_OUTER + 0.5f - d, 0.0f, 1.0f));
     }
   for (int k = 1; k <= 3; k++) aaRing(CX, CY, R_PLOT * k / 4.0f, 1.0f, GRID_DIM);
@@ -425,12 +432,12 @@ static void buildLayers(M5Canvas& g) {
   aaRing(CX, CY, R_OUTER - 1, 2.2f, GRID);
   aaLine(CX - R_PLOT, CY, CX + R_PLOT, CY, 1.0f, GRID_DIM);
   aaLine(CX, CY - R_PLOT, CX, CY + R_PLOT, 1.0f, GRID_DIM);
-  for (int i = 0; i < 72; i++) {  // 5度ごとの目盛り（30度ごとに長く）
+  if (theme.showTicks) for (int i = 0; i < 72; i++) {  // 5度ごとの目盛り（30度ごとに長く）
     float a = i * 5 * DEG_TO_RAD, len = (i % 6 == 0) ? 10 : 4;
     float sx = sinf(a), sy = -cosf(a);
     aaLine(CX + sx * (R_OUTER - 3), CY + sy * (R_OUTER - 3), CX + sx * (R_OUTER - 3 - len), CY + sy * (R_OUTER - 3 - len), 1.2f, i % 6 == 0 ? GRID : GRID_DIM);
   }
-  txt(*baseLayer, "N", CX, 22, 24, c3(130, 255, 150), AL_CENTER);
+  if (theme.showNorth) txt(*baseLayer, "N", CX, 22, 24, theme.north, AL_CENTER);
 
   bindTarget(*plainLayer);
   aaRing(CX, CY, R_OUTER - 1, 2.2f, GRID);
@@ -445,7 +452,13 @@ static M5Canvas* radarLayer = nullptr;  // レーダー背景＋会場の枠（�
 static String radarKey;
 
 static void beginFrame(M5Canvas& g, bool radar) {
-  if (!baseLayer) buildLayers(g);
+  if (!baseLayer || builtTheme != themeVersion) {  // 初回とテーマが変わったとき
+    clearTextCache();
+    buildLayers(g);
+    radarKey = "";
+    prevSweep = {0, 0, -1, -1};
+    layerChanged = true;
+  }
   M5Canvas* layer = plainLayer;
   if (radar) {
     float range = RANGES[settings.rangeIdx];
@@ -489,8 +502,8 @@ static void beginFrame(M5Canvas& g, bool radar) {
 // スイープの光（尾を引いて減衰）。画素ごとに方位を表から引いて色を決めるので段差が出ない
 static void drawSweep(float sweepDeg) {
   if (!angLut || !distLut) return;
-  const float TRAIL = 60.0f;
-  const C3 col = {40, 255, 90};
+  const float TRAIL = theme.sweepTrail;
+  const C3 col = theme.sweep, lc = theme.sweepLine;
   float a1 = sweepDeg * DEG_TO_RAD, a0 = (sweepDeg - TRAIL) * DEG_TO_RAD;
   // 扇形を囲む範囲だけ調べる
   float xs[4] = {0, R_PLOT * sinf(a0), R_PLOT * sinf(a1), R_PLOT * sinf((a0 + a1) / 2)};
@@ -520,10 +533,10 @@ static void drawSweep(float sweepDeg) {
   const uint32_t trail16 = (uint32_t)(TRAIL / 360.0f * 65536.0f);
   // 後ろへの距離→明るさ(0〜255)の表
   static uint8_t fade[257];
-  static bool fadeInit = false;
-  if (!fadeInit) {
-    for (int i = 0; i <= 256; i++) { float k = 1.0f - i / 256.0f; fade[i] = (uint8_t)(0.40f * k * k * k * 255); }
-    fadeInit = true;
+  static uint32_t fadeTheme = 0;
+  if (fadeTheme != themeVersion) {
+    for (int i = 0; i <= 256; i++) { float k = 1.0f - i / 256.0f; fade[i] = (uint8_t)(theme.sweepGlow * k * k * k * 255); }
+    fadeTheme = themeVersion;
   }
   for (int y = y0; y <= y1; y++) {
     int dy = y - CY;
@@ -550,7 +563,7 @@ static void drawSweep(float sweepDeg) {
       int r, g, b;
       unpack(bg, r, g, b);
       r = min(255, r + ((col.r * a) >> 8)); g = min(255, g + ((col.g * a) >> 8)); b = min(255, b + ((col.b * a) >> 8));
-      if (edge) { r += ((170 - r) * edge) >> 8; g += ((255 - g) * edge) >> 8; b += ((190 - b) * edge) >> 8; }
+      if (edge) { r += ((lc.r - r) * edge) >> 8; g += ((lc.g - g) * edge) >> 8; b += ((lc.b - b) * edge) >> 8; }
       prow[x] = pack(r, g, b);
     }
   }
@@ -616,7 +629,7 @@ static void drawShape(M5Canvas& g, float x, float y, Shape s, C3 c, float r, boo
   int size = 2 * ri + 26;
   const Mask& m = getMask(key, size, [&](float cx, float cy) { drawShapeRaw(cx, cy, s, c, r, bl); });
   drawMask((int)roundf(x), (int)roundf(y), m, c);
-  if (s == Shape::Unknown) txt(g, "?", x, y, 16, c3(c.r & 0xE0, c.g & 0xE0, c.b & 0xE0), AL_CENTER);  // 色を丸めて文字画像の作り直しを減らす
+  if (s == Shape::Unknown) txt(g, "?", x, y, theme.sizeSmall, c3(c.r & 0xE0, c.g & 0xE0, c.b & 0xE0), AL_CENTER);  // 色を丸めて文字画像の作り直しを減らす
 }
 
 static void drawGlow(int x, int y, int R, C3 c, float strength) {
@@ -657,10 +670,10 @@ static String hallShort(const Rect& r) {
 }
 
 static void drawVenue(M5Canvas& g, float range) {
-  if (!loc.valid) return;
+  if (!loc.valid || !theme.showHalls) return;
   float scale = R_PLOT / range;
   clipR = R_PLOT - 1;
-  const C3 edge = {0, 150, 70}, fillHere = {0, 120, 60}, boothC = {0, 110, 55};
+  const C3 edge = theme.hallEdge, fillHere = theme.hallHere, boothC = theme.booth;
   auto rectPoly = [&](const Rect& r, float* px, float* py) {
     mapToScreen(r.x0, r.y0, scale, px[0], py[0]);
     mapToScreen(r.x1, r.y0, scale, px[1], py[1]);
@@ -675,7 +688,7 @@ static void drawVenue(M5Canvas& g, float range) {
     float a = r.tentative ? 0.45f : 0.8f;                        // 位置が仮置きのホールは薄く
     for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.2f, edge, a);
   }
-  if (range <= 100)
+  if (range <= theme.boothMaxRange)
     for (auto& r : venue.booths) {
       float px[4], py[4];
       rectPoly(r, px, py);
@@ -683,13 +696,13 @@ static void drawVenue(M5Canvas& g, float range) {
     }
   clipR = 0;
   // ホール番号（円の内側に入るものだけ）
-  for (auto& r : venue.areas) {
+  if (theme.showHallLabels) for (auto& r : venue.areas) {
     if (r.kind != "hall") continue;
     float sx, sy;
     mapToScreen(r.cx(), r.cy(), scale, sx, sy);
     float d = hypotf(sx - CX, sy - CY);
     if (d > R_PLOT - 14 || d < 14) continue;
-    txt(g, hallShort(r), sx, sy, 16, r.id == loc.areaId ? c3(90, 220, 130) : c3(40, 150, 80), AL_CENTER);
+    txt(g, hallShort(r), sx, sy, theme.sizeSmall, r.id == loc.areaId ? theme.hallLabelHere : theme.hallLabel, AL_CENTER);
   }
 }
 
@@ -703,7 +716,7 @@ void drawRadar(M5Canvas& g, int64_t now) {
   uint32_t tc = micros();
   float range = RANGES[settings.rangeIdx];
 
-  float sweep = settings.sweep ? fmodf(ms / 4000.0f * 360.0f, 360.0f) : -1;
+  float sweep = settings.sweep ? fmodf(ms / (theme.sweepSec * 1000.0f) * 360.0f, 360.0f) : -1;
   uint32_t t0 = micros();
   if (sweep >= 0) drawSweep(sweep);
   else if (prevSweep.x1 >= prevSweep.x0) {  // スイープを止めたときは前の光を消す
@@ -723,14 +736,15 @@ void drawRadar(M5Canvas& g, int64_t now) {
       delta = fmodf(sweep - bl.bearing + 360.0f, 360.0f);
       glow = 0.6f + 0.4f * max(0.0f, 1.0f - delta / 270.0f);
     }
-    if (it.seen) glow *= 0.5f;
+    if (it.seen) glow *= theme.seenDim;
     C3 base = favC3(it.fav);
     C3 c = c3k(base, glow);
     if (delta < 40) drawGlow(bl.x, bl.y, 22, base, 0.55f * (1.0f - delta / 40.0f));  // 走査線が触れた瞬間に光る
     else drawGlow(bl.x, bl.y, 16, base, 0.12f * glow);
-    drawShape(g, bl.x, bl.y, s, c, 10, blink);
-    if (it.seen) drawCheck(bl.x + 12, bl.y - 10, c3(90, 255, 120));
-    if (bl.members.size() > 1) txt(g, String((int)bl.members.size()), bl.x + 11, bl.y + 12, 16, c3(220, 255, 220));
+    const int br = theme.blipR;
+    drawShape(g, bl.x, bl.y, s, c, br, blink);
+    if (it.seen) drawCheck(bl.x + br + 2, bl.y - br, theme.seenMark);
+    if (theme.showCount && bl.members.size() > 1) txt(g, String((int)bl.members.size()), bl.x + br + 1, bl.y + br + 2, theme.sizeSmall, c3(220, 255, 220));
     if (bl.edge) {  // 範囲外: 外向きの小さい矢印
       float a = bl.bearing * DEG_TO_RAD;
       drawArrow(CX + (R_PLOT + 25) * sinf(a), CY - (R_PLOT + 25) * cosf(a), bl.bearing, 9, c);
@@ -738,8 +752,8 @@ void drawRadar(M5Canvas& g, int64_t now) {
   }
 
   // 自分（中心）
-  aaDisc(CX, CY, 5, c3(255, 255, 255));
-  aaRing(CX, CY, 9, 1.5f, c3(200, 255, 200));
+  aaDisc(CX, CY, 5, theme.me);
+  aaRing(CX, CY, 9, 1.5f, theme.meRing);
 
   // リングの距離表示（記号に隠れないよう最後に、地を敷いて描く）
   // 北西（ビーコンが少ない側）のリングの内側に置く
@@ -747,11 +761,13 @@ void drawRadar(M5Canvas& g, int64_t now) {
     int x = CX - (r - 14) * 0.7071f, y = CY - (r - 14) * 0.7071f;
     int w = txtWidth(s, 16) + 8;
     markDirty(x - w / 2, y - 9, x + w / 2 + 1, y + 9);
-    g.fillSmoothRoundRect(x - w / 2, y - 9, w, 18, 5, rgb(0, 18, 6));
-    txt(g, s, x, y, 16, LABEL, AL_CENTER);
+    g.fillSmoothRoundRect(x - w / 2, y - 9, w, 18, 5, c565(theme.ringLabelBg));
+    txt(g, s, x, y, 16, theme.ringLabel, AL_CENTER);
   };
-  ringLabel(String((int)(range / 2)) + "m", R_PLOT / 2.0f);
-  ringLabel(String((int)range) + "m", R_PLOT);
+  if (theme.showRingLabels) {
+    ringLabel(String((int)(range / 2)) + "m", R_PLOT / 2.0f);
+    ringLabel(String((int)range) + "m", R_PLOT);
+  }
 
   // 上部: 時刻・電池・BLE
   struct tm t;
@@ -759,37 +775,41 @@ void drawRadar(M5Canvas& g, int64_t now) {
   char buf[32];
   if (clockValid()) snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
   else snprintf(buf, sizeof(buf), "--:--");
-  txt(g, buf, CX, 54, 24, c3(255, 255, 255), AL_CENTER);
+  const int S = theme.sizeSmall;
+  if (theme.showClock) txt(g, buf, CX, 54, theme.sizeClock, theme.text, AL_CENTER);
   int bat = hwBatteryLevel();
-  txt(g, String(bat) + "%" + (hwCharging() ? "+" : ""), CX - 80, 66, 16, bat >= 0 && bat < 20 ? c3(255, 80, 80) : c3(160, 220, 160), AL_CENTER);
-  txt(g, hwBleConnected() ? "BT接続" : "BT待機", CX + 80, 66, 16, hwBleConnected() ? c3(90, 180, 255) : c3(100, 125, 100), AL_CENTER);
-  if (demoMode) txt(g, "デモ表示", CX, 82, 16, c3(255, 200, 0), AL_CENTER);
-  else if (!clockValid()) txt(g, "時計未設定", CX, 82, 16, c3(255, 200, 0), AL_CENTER);
+  if (theme.showStatusRow) {
+    txt(g, String(bat) + "%" + (hwCharging() ? "+" : ""), CX - 80, 66, S, bat >= 0 && bat < 20 ? theme.batLow : theme.batOk, AL_CENTER);
+    txt(g, hwBleConnected() ? "BT接続" : "BT待機", CX + 80, 66, S, hwBleConnected() ? theme.bleOn : theme.bleOff, AL_CENTER);
+  }
+  if (demoMode) txt(g, "デモ表示", CX, 82, S, theme.warn, AL_CENTER);
+  else if (!clockValid()) txt(g, "時計未設定", CX, 82, S, theme.warn, AL_CENTER);
 
   // 下部: 次の出番と近いお気に入り
   int ni = nextUpIndex(now);
   int yy = 322;
-  aaLine(CX - 150, yy - 22, CX + 150, yy - 22, 1.0f, GRID);
-  if (ni >= 0) {
+  if (theme.showNext) aaLine(CX - 150, yy - 22, CX + 150, yy - 22, 1.0f, theme.grid);
+  if (!theme.showNext) {
+  } else if (ni >= 0) {
     auto& it = items[ni];
     C3 fc = favC3(it.fav);
     drawShape(g, CX - 140, yy + 2, shapeOf(it, now), fc, 9, blink);
-    txt(g, it.name, CX - 122, yy + 2, 24, fc);
+    txt(g, it.name, CX - 122, yy + 2, theme.sizeName, fc);
     String line = remainText(it, now) + "  " + shortHall(it);
     float bb, d;
     bool hasDir = bearingTo(it, bb, d);
     if (hasDir) line += " " + distText(d);
-    txt(g, line, CX - 122, yy + 31, 20, c3(255, 255, 255));
-    if (hasDir && d >= 15) drawArrow(CX - 140, yy + 32, bb, 18, c3(140, 255, 160));
+    txt(g, line, CX - 122, yy + 31, theme.sizeLine, theme.text);
+    if (hasDir && d >= 15) drawArrow(CX - 140, yy + 32, bb, 18, theme.arrow);
   } else {
-    txt(g, items.empty() ? "データ未受信" : "時刻の決まった出番なし", CX, yy + 10, 20, c3(150, 170, 150), AL_CENTER);
+    txt(g, items.empty() ? "データ未受信" : "時刻の決まった出番なし", CX, yy + 10, theme.sizeLine, theme.textDim, AL_CENTER);
   }
   int nn = nearestIndex(now, ni);
-  if (nn >= 0) {
+  if (theme.showNearest && nn >= 0) {
     auto& it = items[nn];
     float bb, d;
     bearingTo(it, bb, d);
-    txt(g, "近: " + it.name + " " + distText(d), CX - 110, yy + 59, 16, favC3(it.fav));
+    txt(g, "近: " + it.name + " " + distText(d), CX - 110, yy + 59, S, favC3(it.fav));
   }
 
   // 最下部: 現在地
@@ -804,7 +824,7 @@ void drawRadar(M5Canvas& g, int64_t now) {
       if (ago >= 1) where += " " + String((int)ago) + "分前";
     }
   }
-  txt(g, where, CX, 432, 16, c3(170, 200, 170), AL_CENTER);
+  if (theme.showWhere) txt(g, where, CX, 432, S, theme.where, AL_CENTER);
   uint32_t te = micros();
   // 重さの内訳（100フレームの平均、ms×10）を実機のシリアルで見るため
   static uint32_t sCopy = 0, sSweep = 0, sRest = 0, n = 0;
@@ -818,7 +838,7 @@ void drawRadar(M5Canvas& g, int64_t now) {
 // ---------------- 次の出番リスト ----------------
 void drawList(M5Canvas& g, int64_t now) {
   beginFrame(g, false);
-  txt(g, "次の出番", CX, 40, 20, c3(120, 255, 140), AL_CENTER);
+  txt(g, "次の出番", CX, 40, 20, theme.title, AL_CENTER);
 
   std::vector<int> idx;
   for (int i = 0; i < (int)items.size(); i++) {
@@ -842,27 +862,27 @@ void drawList(M5Canvas& g, int64_t now) {
     auto& it = items[idx[k]];
     int half = (int)sqrtf(max(0.0f, (float)R_OUTER * R_OUTER - (float)(y + 10 - CY) * (y + 10 - CY))) - 16;
     int x0 = CX - half;
-    C3 fc = c3k(favC3(it.fav), it.seen ? 0.5f : 1.0f);
+    C3 fc = c3k(favC3(it.fav), it.seen ? theme.seenDim : 1.0f);
     drawShape(g, x0 + 12, y + 10, shapeOf(it, now), fc, 9, blink);
-    if (it.seen) drawCheck(x0 + 26, y + 2, c3(90, 255, 120));
-    txt(g, it.name, x0 + 34, y + 3, 20, fc);
+    if (it.seen) drawCheck(x0 + 26, y + 2, theme.seenMark);
+    txt(g, it.name, x0 + 34, y + 3, theme.sizeLine, fc);
     String line = remainText(it, now) + " " + shortHall(it);
     float bb, d;
     if (bearingTo(it, bb, d)) line += " " + distText(d);
-    txt(g, line, x0 + 34, y + 27, 16, c3(200, 210, 200));
+    txt(g, line, x0 + 34, y + 27, theme.sizeSmall, theme.textSub);
   }
-  if (idx.empty()) txt(g, "表示する出番なし", CX, CY, 20, c3(150, 170, 150), AL_CENTER);
+  if (idx.empty()) txt(g, "表示する出番なし", CX, CY, 20, theme.textDim, AL_CENTER);
 }
 
 // ---------------- 状態・設定 ----------------
 void drawStatus(M5Canvas& g, int64_t now) {
   beginFrame(g, false);
-  txt(g, "状態・設定", CX, 46, 20, c3(120, 255, 140), AL_CENTER);
+  txt(g, "状態・設定", CX, 46, 20, theme.title, AL_CENTER);
   struct tm t;
   localTm(t);
   char buf[64];
   int y = 86;
-  C3 col = c3(255, 255, 255);
+  C3 col = theme.text;
   auto line = [&](const String& s) { txt(g, s, CX, y, 16, col, AL_CENTER); y += 26; };
   line("FW " + String(FW_VERSION) + "  " + hwBleName());
   if (clockValid()) { snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d JST", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min); line(buf); }
@@ -872,12 +892,13 @@ void drawStatus(M5Canvas& g, int64_t now) {
   line(String("BLE: ") + (hwBleConnected() ? "接続中" : "待機（広告中）"));
   int bat = hwBatteryLevel();
   line("電池 " + String(bat) + "%  " + String(hwBatteryMv() / 10 * 10) + "mV" + (hwCharging() ? " 充電中" : ""));
-  col = c3(255, 220, 120);
+  col = theme.setting;
+  line(String("[A長押し] 見た目 ") + presetName(settings.themeIdx));
   line(String("[A] 明るさ ") + String(settings.brightIdx + 1) + "/" + String(NBRIGHTS));
   line(String("[B] 充電電流 ") + (settings.chargeFast ? "425mA" : "185mA"));
   line(String("[タップ上半分] 自動消灯 ") + (settings.autoOff ? "ON" : "OFF"));
   line(String("[タップ下半分] スイープ ") + (settings.sweep ? "ON" : "OFF"));
-  col = c3(150, 170, 150);
+  col = theme.textDim;
   line("B長押しで戻る");
 }
 
@@ -889,20 +910,20 @@ void drawOverlay(M5Canvas& g, int64_t now) {
     int h = 20 + n * 52;
     int y0 = CY - h / 2;
     markDirty(CX - 177, y0 - 2, CX + 177, y0 + h + 2);
-    g.fillSmoothRoundRect(CX - 176, y0 - 1, 352, h + 2, 13, rgb(90, 255, 120));
-    g.fillSmoothRoundRect(CX - 175, y0, 350, h, 12, rgb(0, 30, 10));
+    g.fillSmoothRoundRect(CX - 176, y0 - 1, 352, h + 2, 13, c565(theme.popupEdge));
+    g.fillSmoothRoundRect(CX - 175, y0, 350, h, 12, c565(theme.popupBg));
     for (int k = 0; k < n; k++) {
       auto& it = items[popupIdx[k]];
       int y = y0 + 24 + k * 52;
       txt(g, it.name + (it.seen ? "（見た）" : ""), CX - 160, y, 20, favC3(it.fav));
       String s = remainText(it, now) + " " + (it.start.length() ? it.start + " " : "") + shortHall(it) + " " + it.booth;
-      txt(g, s, CX - 160, y + 24, 16, c3(255, 255, 255));
+      txt(g, s, CX - 160, y + 24, 16, theme.text);
     }
   }
   if ((int32_t)(lastMsgUntil - millis()) > 0) {
     int w = min<int>(txtWidth(lastMsg, 16) + 24, 380);
     markDirty(CX - w / 2 - 1, 97, CX + w / 2 + 1, 129);
-    g.fillSmoothRoundRect(CX - w / 2, 98, w, 30, 8, rgb(40, 40, 0));
-    txt(g, lastMsg, CX, 113, 16, c3(255, 230, 120), AL_CENTER);
+    g.fillSmoothRoundRect(CX - w / 2, 98, w, 30, 8, c565(theme.toastBg));
+    txt(g, lastMsg, CX, 113, 16, theme.toastText, AL_CENTER);
   }
 }

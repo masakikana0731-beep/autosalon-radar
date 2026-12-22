@@ -123,6 +123,25 @@ int main(int argc, char** argv) {
     popupIdx.clear();
   }
 
+  // 本体のボタンで切り替える見た目のセット（theme.cpp）を1枚ずつ描く。描き終えたら標準に戻す
+  {
+    settings.rangeIdx = 2;
+    for (int i = 0; i < NPRESETS; i++) {
+      presetTheme(i, theme); themeVersion++;
+      g_ms = 1200;
+      drawRadar(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_radar.ppm");
+      drawList(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_list.ppm");
+      printf("theme %d: %s\n", i, presetName(i));
+    }
+    settings.themeIdx = 1;
+    drawStatus(s, g_previewNow); save(s, outDir + "status_theme.ppm");
+    settings.themeIdx = 0;
+    resetTheme();
+    g_ms = 1200;
+    drawRadar(s, g_previewNow); drawOverlay(s, g_previewNow); save(s, outDir + "radar_demo_again.ppm");
+    g_ms = 1000 + 61 * 137;  // 実データの描画を前と同じ時刻にそろえる
+  }
+
   // 2) 実データ（読むだけ）
   if (argc > 1) {
     std::ifstream f(argv[1]);
