@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.1.0";
+const char* FW_VERSION = "0.2.0";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -619,11 +619,21 @@ void loop() {
   lastFrame = millis();
 
   int64_t now = nowUtc();
+  uint32_t tFrame = micros();
   switch (screen) {
     case Screen::Radar: drawRadar(canvas, now); break;
     case Screen::List: drawList(canvas, now); break;
     case Screen::Status: drawStatus(canvas, now); break;
   }
   drawOverlay(canvas, now);
+  uint32_t t1 = micros();
   canvas.pushSprite(0, 0);
+  // 描画にかかった時間をシリアルに出す（実機での重さの確認用）
+  static uint32_t sumDraw = 0, sumPush = 0, nFrames = 0;
+  sumDraw += t1 - tFrame;
+  sumPush += micros() - t1;
+  if (++nFrames == 100) {
+    Serial.printf("frame draw=%ums push=%ums (avg of 100)\n", (unsigned)(sumDraw / 100000), (unsigned)(sumPush / 100000));
+    sumDraw = sumPush = nFrames = 0;
+  }
 }

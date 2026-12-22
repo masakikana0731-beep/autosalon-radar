@@ -9,6 +9,10 @@
 - 転送形式を `docs/ble-protocol.md` に決めた（スマホ版でBLE送信を作るときはこれに合わせる）。確認用に `firmware/tools/ble-sender.html` がある。
 - 会場の範囲データ `data/venue.json` は目安。ホール1〜8の寸法のみ公式値。
 
+### 描画の改善（2026-12-22、FW 0.2.0）
+
+- アンチエイリアス描画に変更（PCプレビューで確認）。実機での見え方と速さ（シリアルの `frame draw=… push=…`）は未確認。重ければスイープの尾を短くする・フレーム数を下げるなどで調整する。
+
 ### 実機書き込み（2026-12-21）
 
 - 書き込み済み（PC kumoshibito、COM5、ブランチ claude/stopwatch-radar の 3790ffd）。起動ログ: `board=30 display=468x468`、`ready: items=6 demo=1`（デモ表示で起動）。
