@@ -40,6 +40,7 @@ class String {
   bool operator==(const String& o) const { return s == o.s; }
   bool operator==(const char* o) const { return s == o; }
   bool operator!=(const String& o) const { return s != o.s; }
+  bool operator!=(const char* o) const { return s != o; }
   operator const char*() const { return s.c_str(); }
 };
 inline String operator+(const String& a, const String& b) { return String(a.s + b.s); }

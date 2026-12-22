@@ -158,9 +158,13 @@ static inline uint16_t pack(int r, int g, int b) {
   return (uint16_t)((v >> 8) | (v << 8));
 }
 
+static uint8_t* distLut = nullptr;      // 中心からの距離(px、255で頭打ち)
+static int clipR = 0;                    // >0 のとき中心からこの半径の外には描かない
+
 // a: 0〜1 の不透明度で上に重ねる
 static inline void blend(int x, int y, C3 c, float a) {
   if (a <= 0.003f || (unsigned)x >= (unsigned)PW || (unsigned)y >= (unsigned)PH) return;
+  if (clipR > 0 && distLut && distLut[y * PW + x] > clipR) return;
   if (a > 1) a = 1;
   uint16_t& p = PB[y * PW + x];
   int r, g, b;
@@ -314,7 +318,6 @@ static const C3 GRID = {0, 95, 30}, GRID_DIM = {0, 55, 18}, LABEL = {60, 190, 90
 static M5Canvas* baseLayer = nullptr;   // レーダー背景
 static M5Canvas* plainLayer = nullptr;  // リスト・設定画面の背景
 static uint16_t* angLut = nullptr;      // 中心から見た方位（1周=65536）
-static uint8_t* distLut = nullptr;      // 中心からの距離(px、255で頭打ち)
 
 static void buildLayers(M5Canvas& g) {
   int w = g.width(), h = g.height();
@@ -479,6 +482,57 @@ static C3 favC3(uint8_t fav) {
   return {r, g, b};
 }
 
+// ---------------- 会場の枠（地図の代わり） ----------------
+// data/venue.json のホールの長方形を、現在地を中心・北を上にしてレーダーに重ねる。画像は使わない。
+static void mapToScreen(float x, float y, float scale, float& sx, float& sy) {
+  float dx = x - loc.x, dy = y - loc.y;
+  float t = venue.northDeg * DEG_TO_RAD, c = cosf(t), s = sinf(t);
+  sx = CX + (dx * c - dy * s) * scale;
+  sy = CY + (dx * s + dy * c) * scale;
+}
+
+static String hallShort(const Rect& r) {
+  if (r.id == "EV") return "EV";
+  return r.id;
+}
+
+static void drawVenue(M5Canvas& g, float range) {
+  if (!loc.valid) return;
+  float scale = R_PLOT / range;
+  clipR = R_PLOT - 1;
+  const C3 edge = {0, 150, 70}, fillHere = {0, 120, 60}, boothC = {0, 110, 55};
+  auto rectPoly = [&](const Rect& r, float* px, float* py) {
+    mapToScreen(r.x0, r.y0, scale, px[0], py[0]);
+    mapToScreen(r.x1, r.y0, scale, px[1], py[1]);
+    mapToScreen(r.x1, r.y1, scale, px[2], py[2]);
+    mapToScreen(r.x0, r.y1, scale, px[3], py[3]);
+  };
+  for (auto& r : venue.areas) {
+    if (r.kind != "hall") continue;
+    float px[4], py[4];
+    rectPoly(r, px, py);
+    if (r.id == loc.areaId) aaPoly(px, py, 4, fillHere, 0.18f);  // 今いるホールは薄く塗る
+    float a = r.tentative ? 0.45f : 0.8f;                        // 位置が仮置きのホールは薄く
+    for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.2f, edge, a);
+  }
+  if (range <= 100)
+    for (auto& r : venue.booths) {
+      float px[4], py[4];
+      rectPoly(r, px, py);
+      for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.0f, boothC, 0.6f);
+    }
+  clipR = 0;
+  // ホール番号（円の内側に入るものだけ）
+  for (auto& r : venue.areas) {
+    if (r.kind != "hall") continue;
+    float sx, sy;
+    mapToScreen(r.cx(), r.cy(), scale, sx, sy);
+    float d = hypotf(sx - CX, sy - CY);
+    if (d > R_PLOT - 14 || d < 14) continue;
+    txt(g, hallShort(r), sx, sy, 16, r.id == loc.areaId ? c3(90, 220, 130) : c3(40, 150, 80), AL_CENTER);
+  }
+}
+
 // ---------------- レーダー画面 ----------------
 void drawRadar(M5Canvas& g, int64_t now) {
   uint32_t ms = millis();
@@ -486,6 +540,7 @@ void drawRadar(M5Canvas& g, int64_t now) {
   float range = RANGES[settings.rangeIdx];
 
   float sweep = settings.sweep ? fmodf(ms / 4000.0f * 360.0f, 360.0f) : -1;
+  drawVenue(g, range);
   if (sweep >= 0) drawSweep(sweep);
 
   // ビーコン
