@@ -438,6 +438,9 @@ static void buildLayers(M5Canvas& g) {
 
 static void drawVenue(M5Canvas& g, float range);
 static bool layerChanged = false;
+static const uint16_t* layerBuf = nullptr;  // 今のフレームの背景
+static bool fullFrame = false;              // このフレームで背景を全部戻したか
+static DRect prevSweep = {0, 0, -1, -1};     // 前のフレームでスイープを描いた範囲
 static M5Canvas* radarLayer = nullptr;  // レーダー背景＋会場の枠（現在地・レンジが変わったときだけ描き直す）
 static String radarKey;
 
@@ -473,6 +476,9 @@ static void beginFrame(M5Canvas& g, bool radar) {
     for (auto& r : dirtyCur)
       for (int y = r.y0; y <= r.y1; y++) memcpy(dst + y * w + r.x0, src + y * w + r.x0, (size_t)(r.x1 - r.x0 + 1) * 2);
   }
+  fullFrame = (layer != lastLayer || layerChanged || dst != frameBuf);
+  if (fullFrame) prevSweep = {0, 0, -1, -1};
+  layerBuf = src;
   lastLayer = layer;
   layerChanged = false;
   dirtyCur.clear();
@@ -503,7 +509,13 @@ static void drawSweep(float sweepDeg) {
   }
   int x0 = max(0, (int)(CX + minx) - 1), x1 = min(PW - 1, (int)(CX + maxx) + 1);
   int y0 = max(0, (int)(CY + miny) - 1), y1 = min(PH - 1, (int)(CY + maxy) + 1);
-  markDirty(x0, y0, x1, y1);
+  // 前のフレームの範囲も合わせて、背景から直接「背景＋光」を書く（戻す処理と光を足す処理を1回で済ませる）
+  DRect cur = {x0, y0, x1, y1};
+  if (prevSweep.x1 >= prevSweep.x0) {
+    x0 = min(x0, prevSweep.x0); y0 = min(y0, prevSweep.y0);
+    x1 = max(x1, prevSweep.x1); y1 = max(y1, prevSweep.y1);
+  }
+  prevSweep = cur;
   uint32_t s16 = (uint32_t)(fmodf(sweepDeg, 360.0f) / 360.0f * 65536.0f) & 0xFFFF;
   const uint32_t trail16 = (uint32_t)(TRAIL / 360.0f * 65536.0f);
   // 後ろへの距離→明るさ(0〜255)の表
@@ -520,13 +532,14 @@ static void drawSweep(float sweepDeg) {
     int xa = max(x0, CX - half), xb = min(x1, CX + half);
     const uint16_t* al = angLut + y * PW;
     uint16_t* prow = PB + y * PW;
+    const uint16_t* lrow = layerBuf + y * PW;
     for (int x = xa; x <= xb; x++) {
       uint32_t behind = (s16 - al[x]) & 0xFFFF;  // 走査線からどれだけ後ろか
-      if (behind > trail16) continue;
-      int a = fade[(behind << 8) / trail16];
-      if (!a) continue;
+      uint16_t bg = lrow[x];
+      int a = behind > trail16 ? 0 : fade[(behind << 8) / trail16];
+      if (!a) { prow[x] = bg; continue; }
       int r, g, b;
-      unpack(prow[x], r, g, b);
+      unpack(bg, r, g, b);
       prow[x] = pack(min(255, r + ((col.r * a) >> 8)), min(255, g + ((col.g * a) >> 8)), min(255, b + ((col.b * a) >> 8)));
     }
   }
@@ -683,6 +696,10 @@ void drawRadar(M5Canvas& g, int64_t now) {
   float sweep = settings.sweep ? fmodf(ms / 4000.0f * 360.0f, 360.0f) : -1;
   uint32_t t0 = micros();
   if (sweep >= 0) drawSweep(sweep);
+  else if (prevSweep.x1 >= prevSweep.x0) {  // スイープを止めたときは前の光を消す
+    for (int y = prevSweep.y0; y <= prevSweep.y1; y++) memcpy(PB + y * PW + prevSweep.x0, layerBuf + y * PW + prevSweep.x0, (size_t)(prevSweep.x1 - prevSweep.x0 + 1) * 2);
+    prevSweep = {0, 0, -1, -1};
+  }
   uint32_t t1 = micros();
 
   // ビーコン
