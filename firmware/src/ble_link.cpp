@@ -15,11 +15,16 @@ static volatile uint32_t lastRx = 0;
 // 受信中バッファ（BLEタスク側だけが触る）
 static uint8_t* rxBuf = nullptr;
 static uint32_t rxTotal = 0, rxGot = 0;
+static uint8_t rxKind = 0;
 
 // 受信完了バッファ（メインループへ渡す）
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 static char* doneBuf = nullptr;
 static size_t doneLen = 0;
+static uint8_t doneKind = 0;
+
+// 接続直後に状態キャラクタリスティックを読んだときの値（メインループが setIdleStatus で更新）
+static char idleBuf[320] = "{\"st\":\"idle\"}";
 
 static uint32_t crc32(const uint8_t* p, size_t n) {
   uint32_t c = 0xFFFFFFFFu;
@@ -43,7 +48,14 @@ static void status(const char* st, const char* msg) {
 }
 
 class ServerCB : public NimBLEServerCallbacks {
-  void onConnect(NimBLEServer*) override { isConnected = true; }
+  void onConnect(NimBLEServer*) override {
+    isConnected = true;
+    char tmp[sizeof(idleBuf)];
+    portENTER_CRITICAL(&mux);
+    memcpy(tmp, idleBuf, sizeof(tmp));
+    portEXIT_CRITICAL(&mux);
+    if (statusChr) statusChr->setValue((const uint8_t*)tmp, strlen(tmp));
+  }
   void onDisconnect(NimBLEServer*) override {
     isConnected = false;
     resetRx();  // 途中で切れた受信は捨てる。保存済みの前回データはそのまま使う
@@ -59,9 +71,11 @@ class RxCB : public NimBLECharacteristicCallbacks {
     if (n < 1) return;
     lastRx = millis();
     switch (p[0]) {
-      case 0x01: {  // BEGIN [u32 len]
+      case 0x01: {  // BEGIN [u32 len][u8 種類（省略時0）]  種類: 0=JSON / 1=待機画面の画像
         resetRx();
         if (n < 5) { status("err", "BEGIN短い"); return; }
+        rxKind = n >= 6 ? p[5] : 0;
+        if (rxKind > KIND_STANDBY_IMAGE) { status("err", "不明なデータの種類"); return; }
         uint32_t len = rd32(p + 1);
         if (len == 0 || len > MAX_MESSAGE) { status("err", "サイズ不正"); return; }
         rxBuf = (uint8_t*)heap_caps_malloc(len + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -86,11 +100,14 @@ class RxCB : public NimBLECharacteristicCallbacks {
         if (crc32(rxBuf, rxTotal) != rd32(p + 1)) { status("err", "CRC不一致"); resetRx(); return; }
         rxBuf[rxTotal] = 0;
         portENTER_CRITICAL(&mux);
-        char* old = doneBuf;
-        doneBuf = (char*)rxBuf;
-        doneLen = rxTotal;
+        bool busy = doneBuf != nullptr;
+        if (!busy) {
+          doneBuf = (char*)rxBuf;
+          doneLen = rxTotal;
+          doneKind = rxKind;
+        }
         portEXIT_CRITICAL(&mux);
-        if (old) heap_caps_free(old);
+        if (busy) { status("err", "処理中（前の受信を反映し終えてから送り直してください）"); resetRx(); return; }
         rxBuf = nullptr;
         rxTotal = rxGot = 0;
         status("recv", "受信完了・反映中");
@@ -125,10 +142,18 @@ void begin(const char* deviceName) {
 
 bool connected() { return isConnected; }
 
-char* takeMessage(size_t* len) {
+void setIdleStatus(const String& json) {
+  if (json.length() >= sizeof(idleBuf)) return;
+  portENTER_CRITICAL(&mux);
+  memcpy(idleBuf, json.c_str(), json.length() + 1);
+  portEXIT_CRITICAL(&mux);
+}
+
+char* takeMessage(size_t* len, uint8_t* kind) {
   portENTER_CRITICAL(&mux);
   char* p = doneBuf;
   *len = doneLen;
+  *kind = doneKind;
   doneBuf = nullptr;
   doneLen = 0;
   portEXIT_CRITICAL(&mux);

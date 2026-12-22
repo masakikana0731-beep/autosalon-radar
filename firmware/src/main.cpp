@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.4.0";
+const char* FW_VERSION = "0.5.0";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -93,6 +93,7 @@ static void saveSettings() {
   d["autoOff"] = settings.autoOff;
   d["sweep"] = settings.sweep;
   d["theme"] = settings.themeIdx;
+  d["standbyClock"] = settings.standbyClock;
   String s;
   serializeJson(d, s);
   writeFileAtomic("/settings.json", (const uint8_t*)s.c_str(), s.length());
@@ -110,6 +111,7 @@ static void loadSettings() {
     settings.chargeFast = d["chargeFast"] | true;
     settings.autoOff = d["autoOff"] | true;
     settings.sweep = d["sweep"] | true;
+    settings.standbyClock = d["standbyClock"] | true;
     settings.themeIdx = constrain((int)(d["theme"] | 0), 0, NPRESETS);
   }
   heap_caps_free(b);
@@ -341,6 +343,58 @@ static void applyThemeIdx() {
 
 static const char* themeName() { return presetName(settings.themeIdx); }
 
+// ---------------- 待機画面の画像 ----------------
+// スマホから送られた JPEG/PNG を /standby.img にそのまま保存し、起動時に読み直す
+static const char* STANDBY_PATH = "/standby.img";
+
+static void loadStandby() {
+  size_t n;
+  char* b = readFile(STANDBY_PATH, &n);
+  if (!b) return;
+  String err;
+  if (!setWallpaper((const uint8_t*)b, n, err)) toast("待機画面の画像を読めない: " + err, 4000);
+  heap_caps_free(b);
+}
+
+// 接続直後に状態を読まれたときの返事（スマホ側が、このファームで使える機能を知るため）
+static void updateIdleStatus() {
+  JsonDocument d;
+  d["st"] = "idle";
+  d["fw"] = FW_VERSION;
+  JsonArray caps = d["caps"].to<JsonArray>();
+  caps.add("theme");
+  caps.add("standby");
+  d["standby"] = hasWallpaper();
+  d["items"] = demoMode ? 0 : (int)items.size();
+  d["area"] = loc.areaId;
+  String s;
+  serializeJson(d, s);
+  ble::setIdleStatus(s);
+}
+
+static void replyStatus(const char* st, const String& msg) {
+  JsonDocument d;
+  d["st"] = st;
+  d["msg"] = msg;
+  d["items"] = demoMode ? 0 : (int)items.size();
+  d["area"] = loc.areaId;
+  d["fw"] = FW_VERSION;
+  d["standby"] = hasWallpaper();
+  String s;
+  serializeJson(d, s);
+  ble::notifyStatus(s);
+  Serial.println("[status] " + s);
+  updateIdleStatus();
+}
+
+static void handleStandbyImage(const uint8_t* data, size_t len) {
+  String err;
+  if (!setWallpaper(data, len, err)) { replyStatus("err", "待機画面: " + err); toast("待機画面: " + err, 3000); return; }
+  if (!writeFileAtomic(STANDBY_PATH, data, len)) { replyStatus("err", "待機画面: 保存失敗（表示は電源を切るまで）"); return; }
+  toast("受信: 待機画面の画像");
+  replyStatus("ok", "待機画面");
+}
+
 // BLEで受け取った1メッセージを処理する
 static void handleMessage(char* buf, size_t len) {
   JsonDocument doc(psramAllocator());
@@ -386,6 +440,16 @@ static void handleMessage(char* buf, size_t len) {
     saveSettings();
     summary += "見た目を標準に ";
   }
+  if (root["standby"].is<JsonObjectConst>()) {
+    JsonObjectConst sb = root["standby"];
+    if (sb["clock"].is<bool>()) settings.standbyClock = sb["clock"];
+    saveSettings();
+    summary += String("待機画面の時計") + (settings.standbyClock ? "あり " : "なし ");
+  } else if (root.containsKey("standby") && root["standby"].isNull()) {
+    clearWallpaper();
+    LittleFS.remove(STANDBY_PATH);
+    summary += "待機画面の画像を消去 ";
+  }
   if (root["appearances"].is<JsonArrayConst>()) {
     std::vector<Item> fresh;
     String err;
@@ -427,23 +491,14 @@ static void handleMessage(char* buf, size_t len) {
   }
   if (summary.isEmpty()) summary = "変更なし";
   toast("受信: " + summary);
-  JsonDocument st;
-  st["st"] = "ok";
-  st["msg"] = summary;
-  st["items"] = demoMode ? 0 : (int)items.size();
-  st["area"] = loc.areaId;
-  st["fw"] = FW_VERSION;
-  String s;
-  serializeJson(st, s);
-  ble::notifyStatus(s);
-  Serial.println("[status] " + s);
+  replyStatus("ok", summary);
 }
 
 // USBシリアルからも同じJSONを1行で受け付ける（開発・確実用。BLEと同じ処理に流す）
 static void serialTick() {
   static char* buf = nullptr;
   static size_t n = 0;
-  static const size_t CAP = 256 * 1024;
+  static const size_t CAP = 256 * 1024;  // シリアルはJSONだけ（画像はBLEで送る）
   while (Serial.available()) {
     if (!buf) buf = (char*)heap_caps_malloc(CAP + 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!buf) return;
@@ -632,7 +687,9 @@ void setup() {
   esp_read_mac(mac, ESP_MAC_BT);
   char name[24];
   snprintf(name, sizeof(name), "AS-Radar-%02X%02X", mac[4], mac[5]);
+  loadStandby();
   ble::begin(name);
+  updateIdleStatus();
   lastInteract = millis();
   Serial.printf("ready: items=%d demo=%d loc=%s\n", (int)items.size(), demoMode, loc.areaId.c_str());
 }
@@ -642,9 +699,11 @@ void loop() {
   buzzTick();
 
   size_t len;
-  char* msg = ble::takeMessage(&len);
+  uint8_t kind;
+  char* msg = ble::takeMessage(&len, &kind);
   if (msg) {
-    handleMessage(msg, len);
+    if (kind == ble::KIND_STANDBY_IMAGE) handleStandbyImage((const uint8_t*)msg, len);
+    else handleMessage(msg, len);
     heap_caps_free(msg);
   }
 
@@ -671,13 +730,15 @@ void loop() {
   }
 
   static uint32_t lastFrame = 0;
-  uint32_t frameMs = dimmed ? 200 : 50;  // 通常20fps、暗転中5fps
+  bool standby = dimmed && hasWallpaper();  // しばらく操作しないと待機画面（画像）にする
+  uint32_t frameMs = standby ? 1000 : (dimmed ? 200 : 50);  // 通常20fps、暗転中5fps、待機画面1fps
   if (millis() - lastFrame < frameMs) { delay(2); return; }
   lastFrame = millis();
 
   int64_t now = nowUtc();
   uint32_t tFrame = micros();
-  switch (screen) {
+  if (standby) drawStandby(canvas, now);
+  else switch (screen) {
     case Screen::Radar: drawRadar(canvas, now); break;
     case Screen::List: drawList(canvas, now); break;
     case Screen::Status: drawStatus(canvas, now); break;

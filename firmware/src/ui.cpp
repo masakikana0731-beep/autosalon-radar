@@ -927,3 +927,65 @@ void drawOverlay(M5Canvas& g, int64_t now) {
     txt(g, lastMsg, CX, 113, 16, theme.toastText, AL_CENTER);
   }
 }
+
+// ---------------- 待機画面（スマホから送った画像） ----------------
+// しばらく操作しないと（暗転するとき）この画面になる。画像は JPEG（プログレッシブ不可）か PNG。
+// 受け取ったときに1回だけ画面の大きさに合わせて展開しておき、毎回はコピーするだけ。
+static M5Canvas* wallpaper = nullptr;
+
+bool hasWallpaper() { return wallpaper != nullptr; }
+
+void clearWallpaper() {
+  if (!wallpaper) return;
+  wallpaper->deleteSprite();
+  delete wallpaper;
+  wallpaper = nullptr;
+}
+
+bool setWallpaper(const uint8_t* data, size_t len, String& err) {
+  bool png = len > 8 && data[0] == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G';
+  bool jpg = len > 3 && data[0] == 0xFF && data[1] == 0xD8;
+  if (!png && !jpg) { err = "JPEGかPNGではない"; return false; }
+  M5Canvas* sp = new M5Canvas();
+  sp->setPsram(true);
+  sp->setColorDepth(16);
+  if (!sp->createSprite(W, H)) { delete sp; err = "メモリ不足"; return false; }
+  sp->fillScreen(TFT_BLACK);
+  // 縦横の短い方に合わせて縮小・拡大し、中央に置く（はみ出た分は切れる）
+  bool ok = png ? sp->drawPng(data, len, 0, 0, W, H, 0, 0, 0.0f, 0.0f, textdatum_t::middle_center)
+                : sp->drawJpg(data, len, 0, 0, W, H, 0, 0, 0.0f, 0.0f, textdatum_t::middle_center);
+  if (!ok) { sp->deleteSprite(); delete sp; err = png ? "PNGを読めない" : "JPEGを読めない（プログレッシブ形式は不可）"; return false; }
+  clearWallpaper();
+  wallpaper = sp;
+  layerChanged = true;
+  return true;
+}
+
+void drawStandby(M5Canvas& g, int64_t now) {
+  bindTarget(g);
+  memcpy(g.getBuffer(), wallpaper->getBuffer(), (size_t)g.width() * g.height() * 2);
+  layerChanged = true;  // 次にレーダー等へ戻ったときは背景を全部描き直す
+  dirtyCur.clear();
+  if (!settings.standbyClock) return;
+  // 下の方に時刻と次の出番（画像の上なので暗い帯を敷く）
+  struct tm t;
+  localTm(t);
+  char buf[16];
+  if (clockValid()) snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
+  else snprintf(buf, sizeof(buf), "--:--");
+  int ni = nextUpIndex(now);
+  int h = ni >= 0 ? 76 : 50;
+  int y0 = 372 - h / 2;
+  for (int y = y0; y < y0 + h; y++)  // 半透明の黒（画素を半分の明るさに）
+    for (int x = CX - 150; x < CX + 150; x++) {
+      uint16_t& p = PB[y * PW + x];
+      int r, gg, b;
+      unpack(p, r, gg, b);
+      p = pack(r * 2 / 5, gg * 2 / 5, b * 2 / 5);
+    }
+  txt(g, buf, CX, y0 + 24, 40, theme.text, AL_CENTER);
+  if (ni >= 0) {
+    auto& it = items[ni];
+    txt(g, it.name + "  " + remainText(it, now), CX, y0 + 58, theme.sizeSmall, favC3(it.fav), AL_CENTER);
+  }
+}

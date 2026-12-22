@@ -14,6 +14,7 @@ struct Settings {
   bool chargeFast = true;    // true: 充電425mA / false: 185mA（工場出荷）
   bool autoOff = true;       // 腕を下げたら/無操作で消灯
   bool sweep = true;         // スイープアニメーション
+  bool standbyClock = true;  // 待機画面に時刻と次の出番を重ねる
   uint8_t themeIdx = 0;      // 見た目（0〜NPRESETS-1 = 用意したセット、NPRESETS = スマホから送ったカスタム）
 };
 
@@ -69,3 +70,7 @@ void drawRadar(M5Canvas& g, int64_t now);
 void drawList(M5Canvas& g, int64_t now);
 void drawStatus(M5Canvas& g, int64_t now);
 void drawOverlay(M5Canvas& g, int64_t now);
+bool hasWallpaper();
+void clearWallpaper();
+bool setWallpaper(const uint8_t* data, size_t len, String& err);  // 待機画面の画像（JPEG/PNG）
+void drawStandby(M5Canvas& g, int64_t now);

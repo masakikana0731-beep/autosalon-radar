@@ -142,6 +142,19 @@ int main(int argc, char** argv) {
     g_ms = 1000 + 61 * 137;  // 実データの描画を前と同じ時刻にそろえる
   }
 
+  // 待機画面: out/standby_test.jpg / standby_test_prog.jpg があれば読んで描く
+  for (const char* fn : {"standby_test.jpg", "standby_test_prog.jpg", "standby_test.png"}) {
+    std::ifstream f(outDir + fn, std::ios::binary);
+    if (!f) continue;
+    std::string b((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    String err;
+    bool ok = setWallpaper((const uint8_t*)b.data(), b.size(), err);
+    printf("standby %s: %s %s\n", fn, ok ? "ok" : "NG", err.c_str());
+    if (ok) { drawStandby(s, g_previewNow); save(s, outDir + std::string(fn) + ".ppm"); }
+  }
+  clearWallpaper();
+  g_ms = 1000 + 61 * 137;
+
   // 2) 実データ（読むだけ）
   if (argc > 1) {
     std::ifstream f(argv[1]);
