@@ -1,7 +1,7 @@
 // 会場は電波が当てにならないので、画面もデータもスマホに置いておく。
 // 画面: 保存分をすぐ出し、裏で新しい版を取る（次に開いたとき反映）。データ: まず新しいものを取り、だめなら保存分。
-const CACHE = 'autosalon-radar-2';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'model.js', 'ble.js', 'radar.js', 'photo.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'autosalon-radar-3';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'model.js', 'ble.js', 'radar.js', 'photo.js', 'trial.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const DATA = ['../data/appearances.json', '../data/venue.json'];
 const abs = u => new URL(u, self.registration.scope).href;
 

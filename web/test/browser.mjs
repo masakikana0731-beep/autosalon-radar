@@ -73,6 +73,18 @@ await page.evaluate(() => document.querySelector('.crop').scrollIntoView({ block
 await page.click('#clearPhoto'); await page.waitForTimeout(600); assert.equal(JSON.parse((await cmd('R'))[0].slice(2)).standby, false); ok('画像を消せる');
 await page.click('#presets [data-i="1"]'); await page.click('#sendTheme'); await page.waitForTimeout(500); await tab('radar'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3000); await shot('12_amber');
 for (const l of ['day', 'pink']) { await tab('watch'); await page.selectOption('#look', l); await tab('list'); await shot('13_' + l); }
+// 会場の外でGPSを試す。実在の場所は使わず、地図の読み込みは止めて灰色の絵を返す
+await ctx.route('https://tile.openstreetmap.org/**', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><path fill="#e8e4da" stroke="#b9b2a0" stroke-width="6" d="M0 0h256v256H0z"/></svg>' }));
+const at0 = { latitude: 35.5, longitude: 139.5 }, go = (x, y, accuracy = 8) => ctx.setGeolocation({ latitude: at0.latitude - y / 111320, longitude: at0.longitude + x / (111320 * Math.cos(35.5 * Math.PI / 180)), accuracy });
+const area = async () => JSON.parse((await cmd('R'))[0].slice(2)).area, until = async (f, v, m) => { for (let i = 0; i < 40; i++) { if (await f() === v) return; await page.waitForTimeout(250); } assert.equal(await f(), v, m); };
+const real0 = await page.evaluate(() => { const s = JSON.parse(localStorage['autosalon-radar.v1']); return JSON.stringify([s.my, s.loc, s.booths, s.added]); });
+await tab('map'); await shot('15_trial_off', true); await page.click('#trialStart'); await page.waitForTimeout(400); assert.match(await page.textContent('#gpsText'), /許可されていません/); await page.click('#trialEnd'); ok('位置情報を許可しないと、理由が出て元に戻せる');
+await ctx.grantPermissions(['geolocation']); await go(0, 0, 60); const t0 = Date.now(); await page.click('#trialStart'); await until(area, '25', '始めた場所'); assert.ok(Date.now() - t0 > 7000); await synced(); assert.equal((await seenOnWatch(/^I/)).length, 6); ok('粗い位置が1回だけでも、少し待って仮の地図が始まり本体に入る');
+await go(-70, 0); await page.waitForTimeout(4200); await go(-90, 25); await until(area, '24', '西へ歩く'); await go(-60, 80); await page.waitForTimeout(4200); await go(-60, 100); await until(area, '27', '南へ歩く'); await synced(); assert.match(await page.textContent('#whereName'), /仮エリア27/); await shot('16_trial', true); ok('歩くと本体の現在地も変わる');
+await page.selectOption('#tiles', '1'); await page.waitForTimeout(500); assert.ok(await page.locator('#map image').count() > 0); await shot('17_trial_tiles', true); await tab('radar'); await page.click('#ranges [data-i="3"]'); await page.waitForTimeout(500); await shot('18_trial_radar', true);
+await page.reload(); await page.waitForSelector('#next li'); assert.ok(await page.locator('#trialBar').isVisible()); await tab('watch'); await page.click('#connect'); await synced(); ok('お試し中に開き直しても続きから動く');
+await page.click('#trialEnd'); await page.waitForTimeout(900); await synced(); assert.equal((await seenOnWatch(/^I/)).length, 81); assert.equal(await area(), '1');
+assert.equal(await page.evaluate(() => { const s = JSON.parse(localStorage['autosalon-radar.v1']); return JSON.stringify([s.my, s.loc, s.booths, s.added]); }), real0); await tab('list'); ok('終わると本物の81件・現在地・お気に入りに戻る');
 // 読み直しても残る・オフライン
 const favs = () => page.evaluate(() => JSON.parse(localStorage['autosalon-radar.v1']).my); const f0 = await favs();
 const offOk = () => page.waitForFunction(() => /できています/.test(document.querySelector('#offNote').textContent), null, { timeout: 15000 });

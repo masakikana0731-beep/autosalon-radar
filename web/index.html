@@ -19,6 +19,7 @@
 <div id="bar" class="bar" hidden><i></i></div>
 
 <main>
+  <div id="trialBar" class="notice" hidden><span>お試し中（架空の人と仮の地図）</span><button class="btn" id="trialEnd">終わる</button></div>
   <section id="t-radar">
     <div class="dial"><canvas id="radar" width="936" height="936" role="img" aria-label="現在地を中心にしたお気に入りのレーダー。北が上"></canvas></div>
     <div class="ranges" id="ranges" role="group" aria-label="レーダーの範囲"></div>
@@ -47,7 +48,22 @@
     <div id="placing" class="notice" hidden><span></span><button class="btn" id="placeCancel">やめる</button></div>
     <div class="mapbox" id="mapbox"><svg id="map" role="group" aria-label="会場の略図"></svg></div>
     <div class="ranges"><button id="zoomOut" aria-label="地図を縮める">縮める</button><button id="zoomIn" aria-label="地図を広げる">広げる</button></div>
-    <p class="quiet">ホールをタップすると、現在地にしたり、そこにいる人を見たりできます。並びは目安で、ホール9〜11とイベントホールの位置は仮置きです。</p>
+    <p id="osm" class="quiet" hidden>地図 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> の協力者</p>
+    <div class="panel" id="trial">
+      <h2>会場の外でGPSを試す</h2>
+      <div id="trialOff">
+        <p>今いる場所のまわり約300mに、仮の地図と架空の6人を置きます。歩くと、レーダーとStopWatchの現在地が動くか試せます。本物のデータとお気に入りはそのまま残ります。</p>
+        <button id="trialStart" class="btn main wide">今いる場所で試す</button>
+      </div>
+      <div id="trialOn" hidden>
+        <p id="gpsText" role="status"></p>
+        <dl id="gpsFacts"></dl>
+        <div class="two"><button id="gpsBtn" class="btn">GPSを止める</button><button id="trialHere" class="btn">ここを真ん中に置き直す</button></div>
+        <label class="line">実際の地図<select id="tiles"><option value="">敷かない</option><option value="1">下に敷く</option></select></label>
+        <p class="quiet">実際の地図を敷くと、今いるあたりの地図をOpenStreetMapから読み込みます（電波が要ります。およその場所が相手に伝わります）。GPSを動かしている間は、画面を消さないでください。画面が消えるとGPSも止まります。</p>
+      </div>
+    </div>
+    <p class="quiet" id="mapNote">ホールをタップすると、現在地にしたり、そこにいる人を見たりできます。並びは目安で、ホール9〜11とイベントホールの位置は仮置きです。</p>
     <h2>記号の見方</h2>
     <ul class="legend" id="legend"></ul>
   </section>

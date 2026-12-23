@@ -39,6 +39,12 @@ static void loopOnce() {
     if (!l.isNull()) {
       const char* id = l["area"].is<const char*>() ? l["area"].as<const char*>() : l["booth"].as<const char*>();
       const Rect* a = id ? venue.findAny(id) : nullptr;
+      if (l["lat"].is<double>() && venue.hasGeo) {  // main.cpp のGPS換算（northDeg=0の場合）
+        float y = -(l["lat"].as<double>() - venue.lat0) * 111320.0, x = (l["lng"].as<double>() - venue.lng0) * 111320.0 * cos(venue.lat0 * DEG_TO_RAD);
+        a = venue.rectAt(x, y);
+        area = a ? a->id : "";
+        sum += "現在地 ";
+      } else
       if (a) { area = a->id; sum += "現在地 "; } else sum += "現在地不明 ";
     }
     placeItems(items, venue);

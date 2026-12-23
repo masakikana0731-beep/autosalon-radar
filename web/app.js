@@ -2,6 +2,7 @@ import * as M from './model.js';
 import { WatchLink, KIND_STANDBY } from './ble.js';
 import { drawRadar, THEMES, DEFAULT_THEME, symbol } from './radar.js';
 import { PhotoCrop } from './photo.js';
+import { Gps, trialVenue, trialPeople, toXY, rectAt, tiles } from './trial.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -10,7 +11,7 @@ const dayName = d => `${+d.slice(5, 7)}/${+d.slice(8)}（${'日月火水木金�
 
 // ---------------- 保存 ----------------
 const KEY = 'autosalon-radar.v1';
-const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {}, range: 2, look: 'radar', send: { who: 'all', day: '' }, theme: { preset: 0, color: '', size: 0, blip: 10, show: {} }, tab: 'radar', clock: true };
+const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {}, range: 2, look: 'radar', send: { who: 'all', day: '' }, theme: { preset: 0, color: '', size: 0, blip: 10, show: {} }, tab: 'radar', clock: true, trial: null };
 let S = structuredClone(fresh);
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壊れていたら初期値 */ }
 function save() {
@@ -22,17 +23,27 @@ let base = { version: 1, appearances: [] };   // リポジトリのデータ＋�
 let venueBase = { areas: [], booths: [], northDeg: 0 };
 let items = [], venue = venueBase, stale = false;
 const filter = { q: '', lv: 'all', hall: '', day: '', sort: 'fav' };
+let fix = null, sentFix = null, best = null, bestT = null, sentAt = 0, trail = [], count = 0, walked = 0, gpsErr = '';   // GPSの今の位置と、StopWatchへ送った位置
+const gps = new Gps(p => onFix(p), e => { gpsErr = e; log('GPS: ' + e); if (S.tab === 'map') renderTrial(); });
 let placing = null, mapZoom = 2.1, plan = '';
 
+// S.trial があるあいだは「お試し」。{geo, at, my, loc, tiles} で、本物の S.my・S.loc・S.booths には触らない
+const myData = () => S.trial ? S.trial.my : S.my;
+const days = () => S.trial ? [M.dateJst(S.trial.at)] : DATES;
 function rebuild() {
+  if (S.trial?.geo) {
+    items = M.applyMine({ appearances: trialPeople(S.trial.at) }, S.trial.my);
+    venue = trialVenue(S.trial.geo);
+    return;
+  }
   items = M.applyMine({ appearances: [...base.appearances, ...S.added] }, S.my);
   venue = { ...venueBase, booths: [...venueBase.booths.filter(b => !S.booths.some(m => m.id === b.id && m.hall === b.hall)), ...S.booths] };
 }
 function mine(it, patch) {
   const k = it.key || String(it.id);
   // 編集で名前やブース名が変わっても探せるよう、元の名前を覚えておく
-  const cur = S.my[k] || { name: it.personName, booth: it.boothName };
-  S.my[k] = { ...cur, ...patch };
+  const my = myData(), cur = my[k] || { name: it.personName, booth: it.boothName };
+  my[k] = { ...cur, ...patch };
   changed();
 }
 function changed() { save(); rebuild(); render(); queueSync(); }
@@ -40,8 +51,16 @@ function changed() { save(); rebuild(); render(); queueSync(); }
 // ---------------- 表示の部品 ----------------
 let toastT;
 function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3500); }
-const here = () => { const r = S.loc && M.findRect(venue, S.loc.id); return r ? { ...M.center(r), rect: r } : null; };
-const areaName = r => r.kind === 'booth' ? `ブース${r.id}` : r.name;
+const myLoc = () => S.trial ? S.trial.loc : S.loc;
+function here() {
+  if (S.trial?.geo && gps.on && fix) {
+    const g = rectAt(venue, fix.xy.x, fix.xy.y) || { name: '仮の地図の外', id: '' };
+    return { ...fix.xy, rect: { ...g, name: g.name || '架空のブース' + g.id, kind: 'gps' }, gps: true };
+  }
+  const l = myLoc(), r = l && M.findRect(venue, l.id);
+  return r ? { ...M.center(r), rect: r } : null;
+}
+const areaName = r => r.kind === 'gps' ? 'GPS ' + r.name : r.kind === 'booth' ? `ブース${r.id}` : r.name;
 function whereText(it) {
   const h = here(), p = M.placeOf(it, venue);
   const place = [it.hall, it.boothNumber && '#' + it.boothNumber].filter(Boolean).join(' ') || '場所未発表';
@@ -62,12 +81,13 @@ function render() {
   const now = M.nowSec(), h = here();
   $('whereName').textContent = h ? areaName(h.rect) : '選んでください';
   document.documentElement.dataset.look = S.look;
+  $('trialBar').hidden = !S.trial;
   for (const b of $('tabs').children) { const on = b.dataset.t === S.tab; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('t-' + b.dataset.t).hidden = !on; }
   ({ radar: renderRadar, list: renderList, map: renderMap, watch: renderWatch })[S.tab](now);
 }
 function renderRadar(now) {
   $('ranges').innerHTML = M.RANGES.map((r, i) => `<button data-i="${i}" aria-pressed="${i === S.range}">${r}m</button>`).join('');
-  $('planDay').innerHTML = [['', '出番順'], ...DATES.map(d => [d, +d.slice(8) + '日'])].map(([v, t]) => `<button data-v="${v}" aria-pressed="${plan === v}">${t}</button>`).join('');
+  $('planDay').innerHTML = [['', '出番順'], ...days().map(d => [d, +d.slice(8) + '日'])].map(([v, t]) => `<button data-v="${v}" aria-pressed="${plan === v}">${t}</button>`).join('');
   if (plan) {
     const p = M.planDay(items, venue, here(), plan, now), part = (t, s, l) => l.length ? `<li class="head">${t}<small>${s}</small></li>` + l.join('') : '';
     $('next').innerHTML = part('時間が決まっている人', '出番の早い順', p.timed.map(x => row(x.it, now, false, x.warn)))
@@ -103,15 +123,18 @@ function renderList(now) {
 }
 function renderMap(now) {
   const all = [...venue.areas.filter(a => a.kind === 'hall')];
-  const x0 = Math.min(...all.map(a => a.x0)) - 12, y0 = Math.min(...all.map(a => a.y0)) - 12;
-  const w = Math.max(...all.map(a => a.x1)) + 12 - x0, h = Math.max(...all.map(a => a.y1)) + 12 - y0;
-  const svg = $('map'), px = ($('mapbox').clientWidth || 360) * mapZoom;
+  const me = here(), pts = [...all, ...(me ? [{ x0: me.x, y0: me.y, x1: me.x, y1: me.y }] : [])];
+  if (!all.length) return;
+  const x0 = Math.min(...pts.map(a => a.x0)) - 12, y0 = Math.min(...pts.map(a => a.y0)) - 12;
+  const w = Math.max(...pts.map(a => a.x1)) + 12 - x0, h = Math.max(...pts.map(a => a.y1)) + 12 - y0, real = !!S.trial?.tiles;
+  svgClass(real);
+  const svg = $('map'), px = ($('mapbox').clientWidth || 360) * (S.trial ? Math.max(1, mapZoom / 2.1) : mapZoom);
   svg.setAttribute('viewBox', `${x0} ${y0} ${w} ${h}`);
   svg.style.width = px + 'px';
   svg.style.height = px * h / w + 'px';
-  const me = here(), favs = items.filter(i => i.favoriteLevel > 0 && M.shapeOf(i, now) !== 'ended').sort(M.byTurn(now));
+  const favs = items.filter(i => i.favoriteLevel > 0 && M.shapeOf(i, now) !== 'ended').sort(M.byTurn(now));
   const mark = (i, x, y, s) => `<g transform="translate(${x - s / 2} ${y - s / 2}) scale(${s / 28})" opacity="${i.seen ? .45 : 1}">${symbol(M.shapeOf(i, now), i.favoriteLevel, true)}</g>`;
-  svg.innerHTML = all.map(a => {
+  svg.innerHTML = (real ? tiles(S.trial.geo, x0, y0, x0 + w, y0 + h).map(t => `<image href="${t.url}" x="${t.x}" y="${t.y}" width="${t.w + .3}" height="${t.h + .3}" preserveAspectRatio="none"/>`).join('') : '') + all.map(a => {
     const c = M.center(a), isHere = me && (me.rect.id === a.id || (me.x > a.x0 && me.x < a.x1 && me.y > a.y0 && me.y < a.y1));
     const inHall = favs.filter(i => M.hallId(i.hall) === a.id && !M.placeOf(i, venue)?.booth), W = a.x1 - a.x0;
     const col = Math.max(1, Math.floor(W / 24)), fit = Math.min(inHall.length, col * (a.y1 - a.y0 > 80 ? 2 : 1));
@@ -121,7 +144,9 @@ function renderMap(now) {
   }).join('')
     + venue.booths.map(b => `<rect class="booth" x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" pointer-events="none"/>`).join('')
     + favs.map(i => { const p = M.placeOf(i, venue); return p?.booth ? mark(i, p.x, p.y, 18) : ''; }).join('')
-    + (me ? `<g pointer-events="none"><circle cx="${me.x}" cy="${me.y + (me.rect.kind === 'hall' ? 34 : 0)}" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${me.x}" cy="${me.y + (me.rect.kind === 'hall' ? 34 : 0)}" r="3" fill="#fff"/></g>` : '');
+    + (me?.gps ? `<g pointer-events="none">${trail.length > 1 ? `<polyline class="trail" points="${trail.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}"/>` : ''}<circle class="acc" cx="${me.x}" cy="${me.y}" r="${Math.min(400, fix.acc)}"/></g>` : '')
+    + (me ? `<g pointer-events="none"><circle cx="${me.x}" cy="${me.y + (me.rect.kind === 'hall' ? 34 : 0)}" r="7" class="dot" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${me.x}" cy="${me.y + (me.rect.kind === 'hall' ? 34 : 0)}" r="3" fill="#fff"/></g>` : '');
+  renderTrial();
   $('placing').hidden = !placing;
   if (placing) $('placing').firstElementChild.textContent = `ブース${placing.boothNumber}がある所をタップ`;
 }
@@ -137,14 +162,17 @@ const logs = [];
 function log(s) { logs.unshift(`${M.clockJst(M.nowSec())} ${s}`); logs.length = Math.min(logs.length, 60); $('log').textContent = logs.join('\n'); }
 
 const sig = v => { const s = JSON.stringify(v); let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h + ':' + s.length; };
-const locMsg = () => { const r = S.loc && M.findRect(venue, S.loc.id); return r ? (r.kind === 'booth' ? { booth: r.id } : { area: r.id }) : null; };
-const toSend = () => M.watchItems(items, { favOnly: S.send.who === 'fav', day: S.send.day });
+const locMsg = () => { if (S.trial && gps.on) return sentFix && { lat: sentFix.lat, lng: sentFix.lng, acc: Math.round(sentFix.acc) }; const l = myLoc(), r = l && M.findRect(venue, l.id); return r ? (r.kind === 'booth' ? { booth: r.id } : { area: r.id }) : null; };
+const locAt = () => S.trial && gps.on ? S.trial.geo : myLoc()?.at;   // 真ん中を置き直したら、同じ位置でも送り直す
+const toSend = () => S.trial ? M.watchItems(items) : M.watchItems(items, { favOnly: S.send.who === 'fav', day: S.send.day });
+const venueSig = () => sig([venue.booths, venue.geo ?? null]);
 // まだStopWatchへ反映されていないもの
 function pending() {
+  if (S.trial && !S.trial.geo) return [];   // 真ん中が決まるまでは、何も送らない
   const app = toSend(), loc = locMsg(), v = [];
-  if (base.appearances.length && S.ack.app !== sig(app)) v.push('app');
-  if (loc && S.ack.loc !== sig([loc, S.loc.at])) v.push('loc');
-  if (S.ack.venue !== sig(venue.booths) && (venue.booths.length || S.ack.venue)) v.push('venue');
+  if (items.length && S.ack.app !== sig(app)) v.push('app');
+  if (loc && S.ack.loc !== sig([loc, locAt()])) v.push('loc');
+  if (S.ack.venue !== venueSig() && (venue.booths.length || S.ack.venue)) v.push('venue');
   return v;
 }
 function queueSync(ms = 700) { renderPill(); if (link.state === 'connected') { clearTimeout(timer); timer = setTimeout(sync, ms); } }
@@ -158,13 +186,13 @@ async function transfer(job) {
   finally { sending = false; wakeLock?.release().catch(() => {}); wakeLock = null; renderPill(); }
 }
 async function sync() {
-  if (link.state !== 'connected') return;
+  if (link.state !== 'connected' || (S.trial && !S.trial.geo)) return;
   if (sending) { queueSync(400); return; }
   const need = pending(), msg = { clock: M.nowSec() }, ack = {};
   const app = toSend(), loc = locMsg();
-  if ((full || need.includes('app')) && base.appearances.length) { Object.assign(msg, { version: 1, updatedAt: base.updatedAt ?? null, appearances: app }); ack.app = sig(app); }
-  if (need.includes('venue') || (full && venue.booths.length)) { msg.venue = { northDeg: venue.northDeg || 0, geo: venue.geo ?? null, areas: venue.areas, booths: venue.booths }; ack.venue = sig(venue.booths); }
-  if (need.includes('loc')) { msg.location = loc; ack.loc = sig([loc, S.loc.at]); }
+  if ((full || need.includes('app')) && items.length) { Object.assign(msg, { version: 1, updatedAt: base.updatedAt ?? null, appearances: app }); ack.app = sig(app); }
+  if (need.includes('venue') || (full && venue.booths.length)) { msg.venue = { northDeg: venue.northDeg || 0, geo: venue.geo ?? null, areas: venue.areas, booths: venue.booths }; ack.venue = venueSig(); }
+  if (need.includes('loc')) { msg.location = loc; ack.loc = sig([loc, locAt()]); }
   if (!full && !need.length) return;
   try {
     const r = await transfer(() => link.sendJson(msg));
@@ -203,7 +231,7 @@ link.addEventListener('state', e => {
   if (e.detail === 'connected') {
     // 本体のデータが消えていたら、送信済みの記録があっても全部送る
     if (S.watch !== link.device.id || link.info.items === 0) { S.ack = {}; full = true; S.watch = link.device.id; }
-    if (S.loc && link.info.area === '') delete S.ack.loc;
+    if (!S.trial && S.loc && link.info.area === '') delete S.ack.loc;
     trouble = '';
     full = true;            // 時計合わせも兼ねて、つないだときは必ず出演を送る
     queueSync(100);
@@ -333,14 +361,14 @@ for (const [id, k] of [['fHall', 'hall'], ['fDay', 'day'], ['fSort', 'sort']]) $
 
 function sheet(html) { const d = $('sheet'); $('sheetBody').innerHTML = '<button class="x" data-x aria-label="閉じる">×</button>' + html; if (!d.open) d.showModal(); d.scrollTop = 0; }
 $('sheet').onclick = e => { if (e.target === $('sheet') || e.target.closest('[data-x]')) $('sheet').close(); };
-function setHere(id) { S.loc = { id, at: M.nowSec() }; $('sheet').close(); changed(); const r = M.findRect(venue, id); toast(`現在地を${areaName(r)}にしました`); }
+function setHere(id) { const l = { id, at: M.nowSec() }; if (S.trial) { gps.stop(); S.trial.loc = l; } else S.loc = l; $('sheet').close(); changed(); const r = M.findRect(venue, id); toast(`現在地を${areaName(r)}にしました`); }
 
 $('where').onclick = () => {
   const halls = venue.areas.filter(a => a.kind === 'hall');
-  sheet('<h3>いまどこにいますか</h3><div class="halls">' + halls.map(a => `<button data-h="${esc(a.id)}" class="${a.id === 'EV' ? 'long' : ''}" aria-pressed="${S.loc?.id === a.id}">${a.id === 'EV' ? 'イベントホール' : esc(a.id)}</button>`).join('') + '</div>'
-    + (venue.booths.length ? '<p class="quiet">場所を付けたブース</p><div class="halls">' + venue.booths.map(b => `<button data-h="${esc(b.id)}" aria-pressed="${S.loc?.id === b.id}">#${esc(b.id)}</button>`).join('') + '</div>' : '')
-    + '<p class="quiet">選んだホールの真ん中を現在地として、方向と距離を計算します（目安）。屋内のGPSは大きくずれるため使っていません。</p>');
-  $('sheetBody').onclick = e => { const b = e.target.closest('[data-h]'); if (b) setHere(b.dataset.h); };
+  sheet('<h3>いまどこにいますか</h3><div class="halls">' + halls.map(a => `<button data-h="${esc(a.id)}" class="${a.id === 'EV' ? 'long' : ''}" aria-pressed="${myLoc()?.id === a.id}">${a.id === 'EV' ? 'イベントホール' : esc(a.id)}</button>`).join('') + '</div>'
+    + (venue.booths.length ? '<p class="quiet">場所を付けたブース</p><div class="halls">' + venue.booths.map(b => `<button data-h="${esc(b.id)}" aria-pressed="${myLoc()?.id === b.id}">#${esc(b.id)}</button>`).join('') + '</div>' : '')
+    + '<p class="quiet">選んだホールの真ん中を現在地として、方向と距離を計算します（目安）。屋内のGPSは大きくずれるため、会場では使っていません。</p>' + (S.trial ? '' : '<button class="btn wide" data-trial>会場の外でGPSを試す</button>'));
+  $('sheetBody').onclick = e => { const b = e.target.closest('[data-h]'); if (b) setHere(b.dataset.h); else if (e.target.closest('[data-trial]')) { $('sheet').close(); startTrial(); } };
 };
 function openHall(id) {
   const a = venue.areas.find(x => x.id === id), now = M.nowSec();
@@ -357,9 +385,9 @@ function openItem(id) {
   const placed = it.boothNumber && venue.booths.some(b => b.id === String(it.boothNumber));
   sheet(`<h3>${esc(M.nameOf(it))}</h3><p>${esc(it.boothName)}${it.eventTitle ? '・' + esc(it.eventTitle) : ''}</p>
     <div class="seg" role="group" aria-label="お気に入り">${M.FAV.map((t, l) => `<button data-l="${l}" style="--c:var(--f${l})" aria-pressed="${it.favoriteLevel === l}">${t}</button>`).join('')}</div>
-    <dl><dt>出番</dt><dd>${esc(when)}（${esc(M.remainText(it, now))}）</dd><dt>場所</dt><dd>${esc(whereText(it))}</dd><dt>情報</dt><dd>${it.mine || it.id >= 900000 ? '自分で入力' : it.status === 'confirmed' ? '確認済み' : '未確認'}</dd><dt>出典</dt><dd>${src}</dd>${it.note ? `<dt>メモ</dt><dd>${esc(it.note)}</dd>` : ''}</dl>
+    <dl><dt>出番</dt><dd>${esc(when)}（${esc(M.remainText(it, now))}）</dd><dt>場所</dt><dd>${esc(whereText(it))}</dd><dt>情報</dt><dd>${S.trial ? '架空' : it.mine || it.id >= 900000 ? '自分で入力' : it.status === 'confirmed' ? '確認済み' : '未確認'}</dd><dt>出典</dt><dd>${src}</dd>${it.note ? `<dt>メモ</dt><dd>${esc(it.note)}</dd>` : ''}</dl>
     <button class="btn main wide" data-b="seen">${it.seen ? '「まだ見てない」に戻す' : '見た'}</button>
-    <div class="two"><button class="btn" data-b="edit">時間・場所を直す</button>${it.boothNumber ? `<button class="btn" data-b="place">${placed ? 'ブースの場所を付け直す' : 'ブースの場所を地図に付ける'}</button>` : ''}</div>`);
+    ${S.trial ? '' : `<div class="two"><button class="btn" data-b="edit">時間・場所を直す</button>${it.boothNumber ? `<button class="btn" data-b="place">${placed ? 'ブースの場所を付け直す' : 'ブースの場所を地図に付ける'}</button>` : ''}</div>`}`);
   $('sheetBody').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.l) { mine(it, { fav: +b.dataset.l }); openItem(id); }
@@ -397,7 +425,52 @@ function editItem(it) {
     $('sheet').close(); changed();
   };
 }
-$('add').onclick = () => editItem(null);
+$('add').onclick = () => S.trial ? toast('お試し中は足せません。「終わる」を押してからにしてください') : editItem(null);
+
+// ---------------- 会場の外でGPSを試す ----------------
+const svgClass = real => { $('map').classList.toggle('real', real); $('osm').hidden = !real; };
+function onFix(p) {
+  gpsErr = '';
+  if (S.trial && !S.trial.geo) {           // 始めた直後。粗い位置で真ん中を決めないよう、少し待っていちばん良いものを使う
+    if (!best || p.acc < best.acc) best = p;
+    clearTimeout(bestT); bestT = setTimeout(() => { if (best) onFix(best); }, Math.max(0, S.trial.wait + 8100 - Date.now()));   // 1回しか届かないこともある
+    if (best.acc > 30 && Date.now() - S.trial.wait < 8000) return;
+    S.trial.geo = { lat0: best.lat, lng0: best.lng }; delete S.trial.wait;
+    clearTimeout(bestT); trail = [{ x: 0, y: 0 }]; walked = 0; count = 1; p = best; best = null;
+    fix = { ...p, xy: { x: 0, y: 0 } }; sentFix = fix; sentAt = Date.now();
+    changed(); toast('仮の地図を置きました。歩いてみてください'); return;
+  }
+  if (!S.trial) return;
+  const xy = toXY(S.trial.geo, p.lat, p.lng), last = trail.at(-1);
+  fix = { ...p, xy }; count++;
+  // 止まっていてもGPSは数m揺れるので、3m以上動いたときだけ跡に足す
+  const d = last ? Math.hypot(xy.x - last.x, xy.y - last.y) : 0;
+  if (!last || d >= 3) { trail.push(xy); walked += d; if (trail.length > 400) trail.shift(); }
+  const s = sentFix && toXY(S.trial.geo, sentFix.lat, sentFix.lng), gap = Date.now() - sentAt;
+  if (!s || (gap >= 4000 && Math.hypot(xy.x - s.x, xy.y - s.y) >= 4) || gap >= 60000) { sentFix = fix; sentAt = Date.now(); queueSync(0); }
+  if (S.tab === 'map' || S.tab === 'radar') $('whereName').textContent = areaName(here().rect);
+  if (S.tab === 'map' && !$('sheet').open) renderMap(M.nowSec());
+}
+function startTrial() {
+  S.trial = { geo: null, wait: Date.now(), at: M.nowSec(), my: {}, loc: null, tiles: S.trial?.tiles || '' };
+  clearTimeout(bestT); fix = sentFix = best = placing = null; gpsErr = ''; plan = '';
+  gps.stop(); gps.start(); go('map');
+}
+function endTrial() { clearTimeout(bestT); gps.stop(); S.trial = null; fix = sentFix = best = placing = null; trail = []; plan = ''; changed(); toast(S.loc ? '元のデータに戻しました' : '元のデータに戻しました。上の「現在地」を選んでください'); }
+function renderTrial() {
+  const t = S.trial;
+  $('trialOff').hidden = !!t; $('trialOn').hidden = !t; $('mapNote').hidden = !!t;
+  if (!t) return;
+  $('gpsText').textContent = gpsErr || (!t.geo ? '今いる場所を調べています。空の見える所だと早く決まります。' : !gps.on ? 'GPSは止まっています。' : fix ? `GPSが動いています。誤差は約${Math.round(fix.acc)}mです。` : 'GPSの返事を待っています。');
+  const f = fix && gps.on && t.geo ? [['届いた回数', count + '回'], ['最後に届いた', `${Math.max(0, Math.round((Date.now() - fix.at) / 1000))}秒前`], ['歩いた長さ', `約${Math.round(walked)}m`], ['進む向き', fix.heading !== null && !Number.isNaN(fix.heading) && fix.speed > .5 ? `${M.compass(fix.heading)}（${Math.round(fix.heading)}度）` : '歩くと出ます']] : [];
+  $('gpsFacts').innerHTML = f.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('gpsBtn').textContent = gps.on ? 'GPSを止める' : 'GPSを動かす';
+  $('trialHere').disabled = !gps.on || !t.geo;
+  $('tiles').value = t.tiles;
+}
+$('trialStart').onclick = startTrial; $('trialHere').onclick = startTrial; $('trialEnd').onclick = endTrial;
+$('gpsBtn').onclick = () => { if (gps.on) gps.stop(); else { gpsErr = ''; gps.start(); } render(); };
+$('tiles').onchange = e => { S.trial.tiles = e.target.value; save(); render(); };
 
 // 地図
 function centerMap() { const h = here(), b = $('mapbox'), v = $('map').viewBox.baseVal; if (h && v.width) b.scrollLeft = (h.x - v.x) / v.width * b.scrollWidth - b.clientWidth / 2; }
@@ -443,9 +516,9 @@ function download(name, obj) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-$('export').onclick = () => download(`appearances-${M.dateJst(M.nowSec())}.json`, { ...base, updatedAt: new Date().toISOString(), appearances: items.map(({ mine, key, ...a }) => a) });
+$('export').onclick = () => S.trial ? toast('お試し中は書き出せません。「終わる」を押してからにしてください') : download(`appearances-${M.dateJst(M.nowSec())}.json`, { ...base, updatedAt: new Date().toISOString(), appearances: items.map(({ mine, key, ...a }) => a) });
 $('exportVenue').onclick = () => S.booths.length ? download('booths.json', { note: 'スマホツールで地図をタップして付けた目安の位置（10m四方）', approx: true, booths: S.booths }) : toast('まだブースの場所を付けていません');
-$('import').onclick = () => $('file').click();
+$('import').onclick = () => S.trial ? toast('お試し中は取り込めません。「終わる」を押してからにしてください') : $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
@@ -492,6 +565,7 @@ setInterval(() => { if (!document.hidden && !$('sheet').open && !$('picker').ope
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); renderPill(); } });
 addEventListener('resize', () => { if (S.tab === 'map') renderMap(M.nowSec()); });
 
+if (S.trial?.geo) gps.start(); else S.trial = null;
 load();
 navigator.storage?.persist?.().catch(() => {});
 // 電波なしで開けるかを、開くたびに確かめて画面に出す

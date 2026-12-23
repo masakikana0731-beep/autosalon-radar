@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as M from '../model.js';
 import { packets, KIND_STANDBY } from '../ble.js';
+import * as T from '../trial.js';
 
 const json = f => JSON.parse(readFileSync(new URL(f, import.meta.url)));
 const data = json('../../data/appearances.json'), venue = json('../../data/venue.json');
@@ -58,4 +59,12 @@ assert.deepEqual(mv.map(i => i.favoriteLevel), [3, 0]); ok('データの番号�
 const self = M.mergeData(data, data); assert.deepEqual([self.added, self.updated], [0, 0]); ok('同じデータを取り込んでも増えない');
 const pl = M.planDay([['A', 'ホール1', '11:00', '11:30'], ['B', 'ホール8', '11:35', null], ['C', 'ホール8', '11:50', null], ['D', 'ホール3', null, null], ['E', 'ホール5', null, null], ['F', null, null, null]].map(([personName, hall, startTime, endTime]) => ({ personName, boothName: '', hall, startTime, endTime, eventDate: '2027-01-15', favoriteLevel: 1 })), venue, { x: 270, y: 56 }, '2027-01-15', M.epochJst('2027-01-15', '10:00'));
 assert.match(pl.timed[1].warn, /歩いて/); assert.match(pl.timed[2].warn, /重なります/); assert.deepEqual(pl.route.map(i => i.personName), ['E', 'D']); assert.equal(pl.lost.length, 1); ok('回る順: かぶり・歩く時間の注意と、近い順');
+// 会場の外で試すモード。同じ緯度経度を、スマホと本体が同じエリアと判定するか
+const geo = { lat0: 35.5, lng0: 139.5 }, tv = T.trialVenue(geo), tp = M.applyMine({ appearances: T.trialPeople(1800000000) }, {}); c = 0;
+for (const [x, y] of [[0, 0], [30, -20], [-100, 0], [110, 30], [-90, 100], [15, -95], [100, 120], [65, 0]]) {
+  const q = T.toLatLng(geo, x, y), back = T.toXY(geo, q.lat, q.lng); assert.ok(Math.hypot(back.x - x, back.y - y) < .01);
+  await push(enc({ clock: 1800000000, venue: tv, appearances: M.watchItems(tp), location: { ...q, acc: 8 } })); const r = last(await cmd('L'));
+  assert.equal(r.items, 6); assert.equal(r.area || '', T.rectAt(tv, x, y)?.id || '', `${x},${y}`); c++;
+}
+assert.ok(tp.every(i => M.placeOf(i, tv))); assert.ok(T.tiles(geo, -160, -160, 160, 160).length <= 36); ok(`GPSの位置が本体と同じエリアになる（${c}か所）`);
 p.stdin.end(); console.log('全部通りました');

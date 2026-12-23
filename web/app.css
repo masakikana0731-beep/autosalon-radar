@@ -67,10 +67,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margi
 .checks{display:grid;grid-template-columns:1fr 1fr}.checks label{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}.checks input{width:22px;height:22px;accent-color:var(--act)}
 .mapbox{overflow:auto;background:#021008;border-radius:14px;max-height:62vh;touch-action:pan-x pan-y}
 #map{display:block}#map .hall{cursor:pointer}#map text{fill:#bfe9ca;font-family:inherit;text-anchor:middle;pointer-events:none}
-#map .hall>rect{fill:#08291a;stroke:#2d8a54;stroke-width:1}#map .temp>rect{stroke-dasharray:4 3}#map .here>rect{fill:#1b6b3c;stroke:#aaffbe;stroke-width:2}#map .booth{fill:#ffb21a55;stroke:#ffb21a}
+#map .hall>rect{fill:#08291a;stroke:#2d8a54;stroke-width:1}#map .temp>rect{stroke-dasharray:4 3}#map .here>rect{fill:#1b6b3c;stroke:#aaffbe;stroke-width:2}#map .acc{fill:#5ba4ff33;stroke:#5ba4ff}#map .trail{fill:none;stroke:#5ba4ff;stroke-width:2.5;stroke-linejoin:round}#map.real .hall>rect{fill-opacity:.12;stroke:#0b5a30}#map.real text{fill:#06351a}#map.real .dot{stroke:#0b3d91}
+#map .booth{fill:#ffb21a55;stroke:#ffb21a}
 .rows .head{display:block;padding:16px 0 4px;font-weight:700;border:0}.rows .head small{display:block;font-weight:400;color:var(--sub);font-size:14px}.warn{color:var(--act)!important}
 .legend{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:14px}.legend li{display:flex;gap:8px;align-items:center}.legend svg{width:26px;height:26px;overflow:visible}
-.notice{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--act);color:var(--actInk);padding:10px 12px;border-radius:12px;margin-bottom:8px;font-weight:700}
+.notice{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--act);color:var(--actInk);padding:10px 12px;border-radius:12px;margin-bottom:8px;font-weight:700}.notice .btn{color:#5a1f2c;background:#fff;border-color:#fff}
 dialog{border:0;color:var(--ink);background:var(--panel);padding:20px 16px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:640px;margin:auto auto 0;border-radius:20px 20px 0 0;max-height:86vh;overflow:auto}
 dialog::backdrop{background:#000a}
 dialog h3{font-size:23px;line-height:1.25;margin:0 48px 4px 0;overflow-wrap:anywhere}
