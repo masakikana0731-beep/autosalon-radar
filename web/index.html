@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja" data-look="radar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>オートサロンレーダー</title>
+<meta name="description" content="東京オートサロンの出演情報とお気に入りを、M5Stack StopWatchのレーダーへ送るスマホツール。">
+<meta name="theme-color" content="#04170d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <button id="where" class="where"><small>現在地</small><b id="whereName">選んでください</b></button>
+  <button id="pill" class="pill" data-s="idle"><i></i><span id="pillText">StopWatch 未接続</span></button>
+</header>
+<div id="bar" class="bar" hidden><i></i></div>
+
+<main>
+  <div id="trialBar" class="notice" hidden><span>お試し中（架空の人と仮の地図）</span><button class="btn" id="trialEnd">終わる</button></div>
+  <section id="t-radar">
+    <div class="dial"><canvas id="radar" width="936" height="936" role="img" aria-label="現在地を中心にしたお気に入りのレーダー。北が上"></canvas></div>
+    <div class="ranges" id="ranges" role="group" aria-label="レーダーの範囲"></div>
+    <h2>次の出番と回る順</h2>
+    <div class="chips" id="planDay" role="group" aria-label="出番順か、日ごとの回る順か"></div>
+    <ol id="next" class="rows"></ol>
+  </section>
+
+  <section id="t-list" hidden>
+    <div class="find">
+      <input id="q" type="search" placeholder="名前やブース番号" aria-label="さがす" autocomplete="off">
+      <button id="pickMode" class="btn">お気に入り選び</button>
+    </div>
+    <div class="chips" id="favChips" role="group" aria-label="お気に入りで絞る"></div>
+    <div class="selects">
+      <label>ホール<select id="fHall"></select></label>
+      <label>日にち<select id="fDay"></select></label>
+      <label>並び順<select id="fSort"><option value="fav">好きな順</option><option value="turn">出番順</option><option value="name">名前順</option><option value="hall">場所順</option></select></label>
+    </div>
+    <p id="count" class="quiet"></p>
+    <ol id="list" class="rows"></ol>
+    <button id="add" class="btn wide">出演をひとつ足す</button>
+  </section>
+
+  <section id="t-map" hidden>
+    <div id="placing" class="notice" hidden><span></span><button class="btn" id="placeCancel">やめる</button></div>
+    <div class="mapbox" id="mapbox"><svg id="map" role="group" aria-label="会場の略図"></svg></div>
+    <div class="ranges"><button id="zoomOut" aria-label="地図を縮める">縮める</button><button id="zoomIn" aria-label="地図を広げる">広げる</button></div>
+    <p id="osm" class="quiet" hidden>地図 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> の協力者</p>
+    <div class="panel" id="trial">
+      <h2>会場の外でGPSを試す</h2>
+      <div id="trialOff">
+        <p>今いる場所のまわり約300mに、仮の地図と架空の6人を置きます。歩くと、レーダーとStopWatchの現在地が動くか試せます。本物のデータとお気に入りはそのまま残ります。</p>
+        <button id="trialStart" class="btn main wide">今いる場所で試す</button>
+      </div>
+      <div id="trialOn" hidden>
+        <p id="gpsText" role="status"></p>
+        <dl id="gpsFacts"></dl>
+        <div class="two"><button id="gpsBtn" class="btn">GPSを止める</button><button id="trialHere" class="btn">ここを真ん中に置き直す</button></div>
+        <label class="line">実際の地図<select id="tiles"><option value="">敷かない</option><option value="1">下に敷く</option></select></label>
+        <p class="quiet">実際の地図を敷くと、今いるあたりの地図をOpenStreetMapから読み込みます（電波が要ります。およその場所が相手に伝わります）。GPSを動かしている間は、画面を消さないでください。画面が消えるとGPSも止まります。</p>
+      </div>
+    </div>
+    <p class="quiet" id="mapNote">ホールをタップすると、現在地にしたり、そこにいる人を見たりできます。並びは目安で、ホール9〜11とイベントホールの位置は仮置きです。</p>
+    <h2>記号の見方</h2>
+    <ul class="legend" id="legend"></ul>
+  </section>
+
+  <section id="t-watch" hidden>
+    <div class="panel lead">
+      <h2 id="wTitle">StopWatchとつなぐ</h2>
+      <p id="wText"></p>
+      <button id="connect" class="btn main wide">StopWatchを探してつなぐ</button>
+      <div class="two"><button id="resend" class="btn" hidden>全部送り直す</button><button id="disconnect" class="btn" hidden>切断</button></div>
+      <dl id="facts"></dl>
+    </div>
+    <div class="panel">
+      <h2>送る内容</h2>
+      <label class="line">出演<select id="sWho"><option value="all">全員</option><option value="fav">お気に入りだけ</option></select></label>
+      <label class="line">日にち<select id="sDay"></select></label>
+      <p id="sCount" class="quiet"></p>
+    </div>
+    <div class="panel">
+      <h2>待機画面の画像</h2>
+      <div class="crop"><canvas id="crop" width="468" height="468" role="img" aria-label="待機画面に出る範囲"></canvas><p id="cropHint">画像を選ぶと、ここに丸い画面での見え方が出ます</p></div>
+      <input id="photo" type="file" accept="image/*" hidden>
+      <div class="two"><button id="choose" class="btn">画像を選ぶ</button><button id="turn" class="btn" disabled>90度回す</button></div>
+      <label class="line">大きさ<input id="zoom" type="range" min="1" max="5" step="0.01" value="1" disabled></label>
+      <label class="line">明るさ<input id="light" type="range" min="0.3" max="1.4" step="0.05" value="1" disabled></label>
+      <label class="line">時計<select id="sClock"><option value="1">画像に重ねる</option><option value="0">重ねない</option></select></label>
+      <button id="sendPhoto" class="btn main wide" disabled>この画像をStopWatchへ送る</button>
+      <button id="clearPhoto" class="btn wide" hidden>待機画面の画像を消す</button>
+      <p id="photoNote" class="quiet"></p>
+    </div>
+    <div class="panel">
+      <h2>StopWatchの見た目</h2>
+      <div class="swatches" id="presets" role="group" aria-label="色の組み合わせ"></div>
+      <label class="line">光の色<input id="tColor" type="color"></label>
+      <label class="line">文字の大きさ<select id="tSize"><option value="0">ふつう</option><option value="1">大きめ</option><option value="2">特大</option></select></label>
+      <label class="line">ビーコン<select id="tBlip"><option value="10">ふつう</option><option value="13">大きめ</option><option value="16">特大</option></select></label>
+      <div class="checks" id="tShow"></div>
+      <button id="sendTheme" class="btn main wide">この見た目を送る</button>
+      <p class="quiet">レーダーのタブに同じ色で出ます。送ると本体では「カスタム」になり、本体のボタンで元の4種類にも戻せます。</p>
+    </div>
+    <div class="panel">
+      <h2>データとこのアプリ</h2>
+      <label class="line">アプリの色<select id="look"><option value="radar">レーダー（暗い）</option><option value="day">昼（白）</option><option value="pink">生成りとピンク</option></select></label>
+      <p id="dataNote" class="quiet"></p>
+      <p id="offNote"></p>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <div class="two"><button id="import" class="btn">ファイルを取り込む</button><button id="export" class="btn">書き出す</button></div>
+      <button id="exportVenue" class="btn wide">付けたブースの場所を書き出す</button>
+      <details><summary>通信の記録</summary><pre id="log"></pre></details>
+    </div>
+  </section>
+</main>
+
+<nav id="tabs">
+  <button data-t="radar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 12 18.5 6"/></svg>レーダー</button>
+  <button data-t="list"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/></svg>一覧</button>
+  <button data-t="map"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14M15 5v14"/></svg>マップ</button>
+  <button data-t="watch"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M9 6.5 9.6 2h4.8l.6 4.5M9 17.5l.6 4.5h4.8l.6-4.5M12 9v3l2 1"/></svg>StopWatch</button>
+</nav>
+
+<dialog id="sheet"><div id="sheetBody"></div></dialog>
+<dialog id="picker" class="full"><div id="pickBody"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
