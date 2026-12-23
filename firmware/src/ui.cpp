@@ -922,6 +922,10 @@ void drawStatus(M5Canvas& g, int64_t now) {
 }
 
 // ---------------- ポップアップ・メッセージ ----------------
+static int popupY0 = 0, popupY1 = -1;  // 最後に描いた吹き出しの縦の範囲（横は CX±176）
+
+bool inPopupBox(int x, int y) { return popupActive() && abs(x - CX) <= 176 && y >= popupY0 && y <= popupY1; }
+
 bool popupActive() {
   if (popupIdx.empty() || (int32_t)(popupUntil - millis()) <= 0) return false;
   for (int i : popupIdx) if (i < 0 || i >= (int)items.size()) return false;
@@ -938,6 +942,7 @@ void drawOverlay(M5Canvas& g, int64_t now) {
     int first = constrain(popupSel - 1, 0, total - n);
     int h = 20 + n * 52 + 24 + (total > 1 ? 20 : 0);
     int y0 = CY - h / 2;
+    popupY0 = y0; popupY1 = y0 + h;
     markDirty(CX - 177, y0 - 2, CX + 177, y0 + h + 2);
     g.fillSmoothRoundRect(CX - 176, y0 - 1, 352, h + 2, 13, c565(theme.popupEdge));
     g.fillSmoothRoundRect(CX - 175, y0, 350, h, 12, c565(theme.popupBg));
@@ -954,7 +959,7 @@ void drawOverlay(M5Canvas& g, int64_t now) {
       txt(g, s, CX - 160, y + 24, 16, theme.text);
     }
     auto& sel = items[popupIdx[popupSel]];
-    if (total > 1) txt(g, String(popupSel + 1) + "/" + String(total) + "人  もう一度タップで次の人", CX, y0 + h - 38, 16, theme.textSub, AL_CENTER);
+    if (total > 1) txt(g, String(popupSel + 1) + "/" + String(total) + "人  ここをタップで次の人", CX, y0 + h - 38, 16, theme.textSub, AL_CENTER);
     txt(g, String("A長押し:ここに着いた  B:") + (sel.id == trackId ? "追跡やめる" : "追いかける"), CX, y0 + h - 16, 16, theme.setting, AL_CENTER);
   }
   if ((int32_t)(lastMsgUntil - millis()) > 0) {
