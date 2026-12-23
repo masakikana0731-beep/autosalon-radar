@@ -15,7 +15,7 @@ struct Settings {
   bool autoOff = true;       // 腕を下げたら/無操作で消灯
   bool sweep = true;         // スイープアニメーション
   bool standbyClock = true;  // 待機画面に時刻と次の出番を重ねる
-  uint8_t themeIdx = 0;      // 見た目（0〜NPRESETS-1 = 用意したセット、NPRESETS = スマホから送ったカスタム）
+  uint8_t themeIdx = 0;
 };
 
 enum class Screen : uint8_t { Radar, List, Status };
@@ -39,6 +39,7 @@ extern String lastMsg;
 extern uint32_t lastMsgUntil;
 extern std::vector<int> popupIdx;
 extern uint32_t popupUntil;
+extern int trackId;  // 追いかけ中の出演のid（-1 = なし）
 extern std::vector<Blip> blips;
 extern int W, H, CX, CY;
 extern String radarProfile;

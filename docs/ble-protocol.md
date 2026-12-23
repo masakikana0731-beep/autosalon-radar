@@ -75,12 +75,27 @@ const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [
 接続直後に状態キャラクタリスティックを read すると、そのファームで使える機能が返る。
 
 ```json
-{"st":"idle","fw":"0.5.0","caps":["theme","standby"],"standby":false,"items":81,"area":"4"}
+{"st":"idle","fw":"0.6.0","caps":["theme","standby","watchLocation"],"standby":false,"items":81,"area":"4","locAt":1768456800,"locSrc":"watch"}
 ```
 
 - `caps` に `standby` が無い（または `caps` 自体が無い）古いファームには、画像を送らない。
 - `standby`: 待機画面の画像が入っているか。
 - 一度何か送ったあとは、最後の通知の内容が読める（`ok`/`err` の通知にも `standby` が入る）。
+
+## 本体で現在地を変えたときの通知（FW 0.6.0〜、caps に `watchLocation`）
+
+本体の操作（A長押しのホール手動選択、吹き出し中のA長押し「ここに着いた」）で現在地を変えると、状態キャラクタリスティックに次の通知が来る。
+送信の返事（`st:"ok"`/`"err"`）と区別するため `st` は `"loc"`。
+
+```json
+{"st":"loc","area":"4","locAt":1768456800,"locSrc":"watch","x":210,"y":56}
+```
+
+- `area`: 今いる範囲のid（ブースの中ならブースid、なければホールid）。`x`,`y` は `venue.json` の座標（m）。
+- `locAt`: 現在地を決めた時刻（UTC秒）。本体の時計が未設定（スマホと一度も接続していない）ときは信用できない値になる。
+- `locSrc`: 決めた元。`"watch"`（本体の操作）／`"phone"`（スマホから受けた `location`）／`"none"`（未設定）。
+- 同じ3項目（`area`・`locAt`・`locSrc`）は、接続直後の `idle` と送信の返事（`ok`/`err`）にも入る。切れている間に本体で変えた場合は、接続直後の `idle` で分かる。
+- スマホ側は「`locSrc` が `watch` で、自分が選んだ時刻より `locAt` が新しいときだけ合わせる」と、古い通知で現在地が戻らない。
 
 ## 待機画面の画像（FW 0.5.0〜）
 

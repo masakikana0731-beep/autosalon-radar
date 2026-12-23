@@ -23,6 +23,7 @@ String lastMsg;
 uint32_t lastMsgUntil = 0;
 std::vector<int> popupIdx;
 uint32_t popupUntil = 0;
+int trackId = -1;
 int W = 466, H = 466, CX = 233, CY = 233;
 
 int hwBatteryLevel() { return 78; }
@@ -107,7 +108,12 @@ int main(int argc, char** argv) {
   popupIdx.clear();
   drawStatus(s, g_previewNow); save(s, outDir + "status_demo.ppm");
 
-  // 差分で戻す描画が、毎回全部描いたときと同じになるか確かめる
+  // 追いかけ中（デモの2人目）
+  trackId = items[1].id;
+  g_ms = 1200;
+  drawRadar(s, g_previewNow); drawOverlay(s, g_previewNow); save(s, outDir + "radar_track.ppm");
+
+  // 差分で戻す描画が、毎回全部描いたときと同じになるか確かめる（追いかけ中の表示も含めて）
   {
     settings.rangeIdx = 2;
     M5Canvas a, b;
@@ -122,6 +128,7 @@ int main(int argc, char** argv) {
     printf("dirty-check: %d pixels differ\n", diff);
     popupIdx.clear();
   }
+  trackId = -1;
 
   // 本体のボタンで切り替える見た目のセット（theme.cpp）を1枚ずつ描く。描き終えたら標準に戻す
   {
