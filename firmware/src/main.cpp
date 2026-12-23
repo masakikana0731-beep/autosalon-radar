@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.5.1";
+const char* FW_VERSION = "0.6.0";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -36,6 +36,10 @@ Screen screen = Screen::Radar;
 int W = 466, H = 466, CX = 233, CY = 233;
 std::vector<int> popupIdx;
 uint32_t popupUntil = 0;
+int trackId = -1;
+static const float WALK_M_PER_MIN = 40;  // 歩く速さ（web/model.js の WALK_M_PER_MIN と同じ）
+static const int DEPART_MARGIN_MIN = 5;  // そろそろ出発の余裕（仮決め）
+static uint32_t lastBuzzMs = 0;
 
 static M5Canvas canvas(&M5.Display);
 
@@ -93,6 +97,7 @@ static void saveSettings() {
   d["autoOff"] = settings.autoOff;
   d["sweep"] = settings.sweep;
   d["theme"] = settings.themeIdx;
+  d["track"] = trackId;
   d["standbyClock"] = settings.standbyClock;
   String s;
   serializeJson(d, s);
@@ -112,6 +117,7 @@ static void loadSettings() {
     settings.autoOff = d["autoOff"] | true;
     settings.sweep = d["sweep"] | true;
     settings.standbyClock = d["standbyClock"] | true;
+    trackId = d["track"] | -1;
     settings.themeIdx = constrain((int)(d["theme"] | 0), 0, NPRESETS);
   }
   heap_caps_free(b);
@@ -241,9 +247,30 @@ static void checkNotifications() {
     if (it.fav < 3 || it.seen || it.startEpoch < 0) continue;
     int64_t rem = it.startEpoch - now;
     // 各しきい値の直後2分間だけ鳴らす（時計合わせ直後にまとめて鳴らないように）
-    if (!(it.notified & 1) && rem <= 1800 && rem > 1680) { it.notified |= 1; buzz(2, 120); wake(); toast(it.name + " あと30分"); return; }
-    if (!(it.notified & 2) && rem <= 600 && rem > 480) { it.notified |= 2; buzz(3, 120); wake(); toast(it.name + " あと10分"); return; }
-    if (!(it.notified & 4) && rem <= 0 && rem > -120) { it.notified |= 4; buzz(1, 700); wake(); toast(it.name + " 出演開始"); return; }
+    if (!(it.notified & 1) && rem <= 1800 && rem > 1680) { it.notified |= 1; buzz(2, 120); lastBuzzMs = millis(); wake(); toast(it.name + " あと30分"); return; }
+    if (!(it.notified & 2) && rem <= 600 && rem > 480) { it.notified |= 2; buzz(3, 120); lastBuzzMs = millis(); wake(); toast(it.name + " あと10分"); return; }
+    if (!(it.notified & 4) && rem <= 0 && rem > -120) { it.notified |= 4; buzz(1, 700); lastBuzzMs = millis(); wake(); toast(it.name + " 出演開始"); return; }
+  }
+  // そろそろ出発: 残り時間が「直線距離÷歩く速さ＋余裕」を切ったら1回だけ震える。
+  // 対象は本命と追いかけ中の人（見た済みを除く）。ほかの通知と続けて鳴らないよう20秒あける
+  if (!loc.valid || millis() - lastBuzzMs < 20000) return;
+  for (auto& it : items) {
+    if (it.seen || it.startEpoch < 0 || !it.hasPos || (it.notified & 8)) continue;
+    if (it.fav < 3 && it.id != trackId) continue;
+    float b, d;
+    if (!bearingTo(it, b, d)) continue;
+    int walkMin = (int)ceilf(d / WALK_M_PER_MIN);
+    int64_t rem = it.startEpoch - now;
+    int64_t th = (int64_t)(walkMin + DEPART_MARGIN_MIN) * 60;
+    // しきい値を切ってから10分以内で、開始まで1分以上あるときだけ（時計合わせ直後にまとめて鳴らないように）
+    if (rem <= th && rem > th - 600 && rem > 60) {
+      it.notified |= 8;
+      buzz(1, 400);
+      lastBuzzMs = millis();
+      wake();
+      toast(it.name + " そろそろ出発（歩いて約" + String(walkMin) + "分）", 5000);
+      return;
+    }
   }
 }
 
@@ -286,6 +313,11 @@ static void applyItems(std::vector<Item>&& fresh) {
       if (o.id == n.id && o.startEpoch == n.startEpoch) { n.notified = o.notified; break; }
   items = std::move(fresh);
   placeItems(items, venue);
+  if (trackId >= 0) {  // 追いかけ中の人がいなくなったら解除
+    bool found = false;
+    for (auto& it : items) if (it.id == trackId) { found = true; break; }
+    if (!found) { trackId = -1; toast("追いかけ中の人がデータからいなくなったので解除", 3000); }
+  }
   demoMode = false;
 }
 
@@ -356,6 +388,21 @@ static void loadStandby() {
   heap_caps_free(b);
 }
 
+// 現在地を決めた元（スマホが古い通知で現在地を戻さないよう、時刻と一緒に返す）
+static const char* locSrcName() {
+  switch (loc.src) {
+    case LocSrc::Manual: return "watch";
+    case LocSrc::None: return "none";
+    default: return "phone";
+  }
+}
+
+static void addLoc(JsonDocument& d) {
+  d["area"] = loc.areaId;
+  d["locAt"] = loc.updatedAt;  // UTC秒（本体の時計が未設定のときは信用できない）
+  d["locSrc"] = locSrcName();
+}
+
 // 接続直後に状態を読まれたときの返事（スマホ側が、このファームで使える機能を知るため）
 static void updateIdleStatus() {
   JsonDocument d;
@@ -364,9 +411,10 @@ static void updateIdleStatus() {
   JsonArray caps = d["caps"].to<JsonArray>();
   caps.add("theme");
   caps.add("standby");
+  caps.add("watchLocation");
   d["standby"] = hasWallpaper();
   d["items"] = demoMode ? 0 : (int)items.size();
-  d["area"] = loc.areaId;
+  addLoc(d);
   String s;
   serializeJson(d, s);
   ble::setIdleStatus(s);
@@ -377,9 +425,23 @@ static void replyStatus(const char* st, const String& msg) {
   d["st"] = st;
   d["msg"] = msg;
   d["items"] = demoMode ? 0 : (int)items.size();
-  d["area"] = loc.areaId;
+  addLoc(d);
   d["fw"] = FW_VERSION;
   d["standby"] = hasWallpaper();
+  String s;
+  serializeJson(d, s);
+  ble::notifyStatus(s);
+  Serial.println("[status] " + s);
+  updateIdleStatus();
+}
+
+// 本体の操作で現在地を変えたとき、スマホに知らせる（送信の返事 st:"ok" と区別するため st:"loc"）
+static void notifyWatchLocation() {
+  JsonDocument d;
+  d["st"] = "loc";
+  addLoc(d);
+  d["x"] = loc.x;
+  d["y"] = loc.y;
   String s;
   serializeJson(d, s);
   ble::notifyStatus(s);
@@ -615,14 +677,30 @@ static void handleInput() {
       saveSettings();
     }
   } else {
+    bool popup = screen == Screen::Radar && !popupIdx.empty() && (int32_t)(popupUntil - millis()) > 0;
+    Item* pit = popup ? &items[popupIdx[0]] : nullptr;
     if (M5.BtnA.wasClicked()) { settings.rangeIdx = (settings.rangeIdx + 1) % NRANGES; saveSettings(); toast("レンジ " + String((int)RANGES[settings.rangeIdx]) + "m", 1200); }
-    if (M5.BtnB.wasClicked()) {
+    if (pit && M5.BtnB.wasClicked()) {  // 吹き出し中のB: この人を追いかける／やめる
+      if (trackId == pit->id) { trackId = -1; toast("追いかけ解除", 1500); }
+      else { trackId = pit->id; toast("追いかける: " + pit->name, 1500); }
+      saveSettings();
+      popupIdx.clear();
+    } else if (M5.BtnB.wasClicked()) {
       settings.filterMin = (settings.filterMin + 3) % 4;  // 1→0→3→2→1
       saveSettings();
       const char* names[] = {"全部", "気になる以上", "好き以上", "本命のみ"};
       toast(String("表示: ") + names[settings.filterMin], 1200);
     }
-    if (M5.BtnA.wasHold()) {
+    if (pit && M5.BtnA.wasHold()) {  // 吹き出し中のA長押し: ここに着いた（現在地をこの人の場所に）
+      if (!pit->hasPos) toast("この人は場所が未発表なので使えない", 2500);
+      else {
+        setLocationXY(pit->x, pit->y, LocSrc::Manual);  // ブースが分かればその中心、なければホールの中心
+        saveLocation();
+        notifyWatchLocation();
+        toast("ここに着いた: " + areaLabel(loc.areaId), 2000);
+      }
+      popupIdx.clear();
+    } else if (M5.BtnA.wasHold()) {
       if (manualCandidates.empty()) buildManualCandidates();
       if (!manualCandidates.empty()) {
         if (manualPos < 0) {
@@ -631,6 +709,7 @@ static void handleInput() {
         manualPos = (manualPos + 1) % manualCandidates.size();
         setLocationArea(manualCandidates[manualPos], LocSrc::Manual);
         saveLocation();
+        notifyWatchLocation();
         toast("現在地(手動): " + areaLabel(loc.areaId), 1500);
       }
     }
@@ -640,7 +719,12 @@ static void handleInput() {
         int dx = blips[i].x - td.x, dy = blips[i].y - td.y;
         if (dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = i; }
       }
-      if (best >= 0) { popupIdx = blips[best].members; popupUntil = millis() + 5000; }
+      if (best >= 0) {
+        popupIdx = blips[best].members;
+        auto lead = std::find(popupIdx.begin(), popupIdx.end(), blips[best].lead);  // 代表の人を先頭に（A長押し・Bの対象）
+        if (lead != popupIdx.end()) std::iter_swap(popupIdx.begin(), lead);
+        popupUntil = millis() + 5000;
+      }
       else popupIdx.clear();
     }
   }

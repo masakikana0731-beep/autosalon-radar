@@ -744,6 +744,8 @@ void drawRadar(M5Canvas& g, int64_t now) {
     const int br = theme.blipR;
     drawShape(g, bl.x, bl.y, s, c, br, blink);
     if (it.seen) drawCheck(bl.x + br + 2, bl.y - br, theme.seenMark);
+    for (int m : bl.members)
+      if (items[m].id == trackId) { aaRing(bl.x, bl.y, br + 12, 2, theme.text, blink ? 1.0f : 0.5f); markDirty(bl.x - br - 14, bl.y - br - 14, bl.x + br + 14, bl.y + br + 14); break; }
     if (theme.showCount && bl.members.size() > 1) txt(g, String((int)bl.members.size()), bl.x + br + 1, bl.y + br + 2, theme.sizeSmall, c3(220, 255, 220));
     if (bl.edge) {  // 範囲外: 外向きの小さい矢印
       float a = bl.bearing * DEG_TO_RAD;
@@ -785,11 +787,28 @@ void drawRadar(M5Canvas& g, int64_t now) {
   if (demoMode) txt(g, "デモ表示", CX, 82, S, theme.warn, AL_CENTER);
   else if (!clockValid()) txt(g, "時計未設定", CX, 82, S, theme.warn, AL_CENTER);
 
-  // 下部: 次の出番と近いお気に入り
-  int ni = nextUpIndex(now);
+  // 下部: 追いかけ中ならその人、そうでなければ次の出番と近いお気に入り
+  int ti = -1;
+  if (trackId >= 0)
+    for (int i = 0; i < (int)items.size(); i++) if (items[i].id == trackId) { ti = i; break; }
+  int ni = ti >= 0 ? -1 : nextUpIndex(now);
   int yy = 322;
   if (theme.showNext) aaLine(CX - 150, yy - 22, CX + 150, yy - 22, 1.0f, theme.grid);
-  if (!theme.showNext) {
+  if (ti >= 0) {
+    // 追いかけ中: 名前・大きな矢印・距離・出番まで。矢印は北が上（体の向きでは回らない）なので印を付ける
+    auto& it = items[ti];
+    C3 fc = favC3(it.fav);
+    float bb, d;
+    bool hasDir = bearingTo(it, bb, d);
+    int ax = CX - 118, ay = yy + 26;
+    if (hasDir && d >= 15) drawArrow(ax, ay, bb, 44, fc);
+    else aaRing(ax, ay, 14, 3, fc);
+    txt(g, "北↑", ax, ay - 34, theme.sizeSmall, theme.north, AL_CENTER);
+    txt(g, "追跡 " + it.name, CX - 84, yy - 2, theme.sizeLine, fc);
+    String line = hasDir ? distText(d) : String("場所不明");
+    txt(g, line, CX - 84, yy + 28, theme.sizeName, theme.text);
+    txt(g, remainText(it, now) + "  " + shortHall(it), CX - 84, yy + 56, theme.sizeSmall, theme.textSub);
+  } else if (!theme.showNext) {
   } else if (ni >= 0) {
     auto& it = items[ni];
     C3 fc = favC3(it.fav);
@@ -805,7 +824,7 @@ void drawRadar(M5Canvas& g, int64_t now) {
     txt(g, items.empty() ? "データ未受信" : "時刻の決まった出番なし", CX, yy + 10, theme.sizeLine, theme.textDim, AL_CENTER);
   }
   int nn = nearestIndex(now, ni);
-  if (theme.showNearest && nn >= 0) {
+  if (theme.showNearest && ti < 0 && nn >= 0) {
     auto& it = items[nn];
     float bb, d;
     bearingTo(it, bb, d);
@@ -907,7 +926,7 @@ void drawOverlay(M5Canvas& g, int64_t now) {
   bindTarget(g);
   if (!popupIdx.empty() && (int32_t)(popupUntil - millis()) > 0) {
     int n = min<int>(popupIdx.size(), 3);
-    int h = 20 + n * 52;
+    int h = 20 + n * 52 + 24;
     int y0 = CY - h / 2;
     markDirty(CX - 177, y0 - 2, CX + 177, y0 + h + 2);
     g.fillSmoothRoundRect(CX - 176, y0 - 1, 352, h + 2, 13, c565(theme.popupEdge));
@@ -919,6 +938,8 @@ void drawOverlay(M5Canvas& g, int64_t now) {
       String s = remainText(it, now) + " " + (it.start.length() ? it.start + " " : "") + shortHall(it) + " " + it.booth;
       txt(g, s, CX - 160, y + 24, 16, theme.text);
     }
+    auto& lead = items[popupIdx[0]];
+    txt(g, String("A長押し:ここに着いた  B:") + (lead.id == trackId ? "追跡やめる" : "追いかける"), CX, y0 + h - 16, 16, theme.setting, AL_CENTER);
   }
   if ((int32_t)(lastMsgUntil - millis()) > 0) {
     int w = min<int>(txtWidth(lastMsg, 16) + 24, 380);
