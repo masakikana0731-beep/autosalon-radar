@@ -922,24 +922,40 @@ void drawStatus(M5Canvas& g, int64_t now) {
 }
 
 // ---------------- ポップアップ・メッセージ ----------------
+bool popupActive() {
+  if (popupIdx.empty() || (int32_t)(popupUntil - millis()) <= 0) return false;
+  for (int i : popupIdx) if (i < 0 || i >= (int)items.size()) return false;
+  if (popupSel < 0 || popupSel >= (int)popupIdx.size()) popupSel = 0;
+  return true;
+}
+
 void drawOverlay(M5Canvas& g, int64_t now) {
   bindTarget(g);
-  if (!popupIdx.empty() && (int32_t)(popupUntil - millis()) > 0) {
-    int n = min<int>(popupIdx.size(), 3);
-    int h = 20 + n * 52 + 24;
+  if (popupActive()) {
+    // 3人まで見せる。4人以上なら選んでいる人が見える範囲をずらして出し、何人中何人目かを出す
+    int total = popupIdx.size();
+    int n = min<int>(total, 3);
+    int first = constrain(popupSel - 1, 0, total - n);
+    int h = 20 + n * 52 + 24 + (total > 1 ? 20 : 0);
     int y0 = CY - h / 2;
     markDirty(CX - 177, y0 - 2, CX + 177, y0 + h + 2);
     g.fillSmoothRoundRect(CX - 176, y0 - 1, 352, h + 2, 13, c565(theme.popupEdge));
     g.fillSmoothRoundRect(CX - 175, y0, 350, h, 12, c565(theme.popupBg));
     for (int k = 0; k < n; k++) {
-      auto& it = items[popupIdx[k]];
+      int idx = first + k;
+      auto& it = items[popupIdx[idx]];
       int y = y0 + 24 + k * 52;
-      txt(g, it.name + (it.seen ? "（見た）" : ""), CX - 160, y, 20, favC3(it.fav));
+      if (total > 1 && idx == popupSel) {  // 選んでいる人に印
+        float px[3] = {(float)CX - 172, (float)CX - 164, (float)CX - 172}, py[3] = {(float)y - 7, (float)y, (float)y + 7};
+        aaPoly(px, py, 3, theme.setting);
+      }
+      txt(g, (it.id == trackId ? "◎" : "") + it.name + (it.seen ? "（見た）" : ""), CX - 160, y, 20, favC3(it.fav));
       String s = remainText(it, now) + " " + (it.start.length() ? it.start + " " : "") + shortHall(it) + " " + it.booth;
       txt(g, s, CX - 160, y + 24, 16, theme.text);
     }
-    auto& lead = items[popupIdx[0]];
-    txt(g, String("A長押し:ここに着いた  B:") + (lead.id == trackId ? "追跡やめる" : "追いかける"), CX, y0 + h - 16, 16, theme.setting, AL_CENTER);
+    auto& sel = items[popupIdx[popupSel]];
+    if (total > 1) txt(g, String(popupSel + 1) + "/" + String(total) + "人  もう一度タップで次の人", CX, y0 + h - 38, 16, theme.textSub, AL_CENTER);
+    txt(g, String("A長押し:ここに着いた  B:") + (sel.id == trackId ? "追跡やめる" : "追いかける"), CX, y0 + h - 16, 16, theme.setting, AL_CENTER);
   }
   if ((int32_t)(lastMsgUntil - millis()) > 0) {
     int w = min<int>(txtWidth(lastMsg, 16) + 24, 380);
