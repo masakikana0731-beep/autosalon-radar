@@ -95,6 +95,7 @@ export class WatchLink extends EventTarget {
     }
     this.#emit('status', s);
     if (s.st === 'recv' || s.msg === 'ping') return;   // 受信しただけ。反映はまだ
+    if (s.st === 'loc') { const { area, locAt, locSrc } = s; this.info = { ...this.info, area, locAt, locSrc }; return; }   // 本体の操作で現在地が変わった。送信の返事ではない
     if (s.st === 'ok') this.info = { ...this.info, ...s };
     this.#waiter?.(s);
   };

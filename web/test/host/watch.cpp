@@ -1,6 +1,6 @@
 // PCの中のStopWatch役。受信は本物の firmware/src/ble_link.cpp、中身の読み取りは本物の model.cpp。
 // 画面・保存と返事の文（main.cpp の handleMessage）だけは、ここに短く書き写した代役。
-// 標準入力: C=接続 / D=切断 / R=状態を読む / L=メインループ1回 / W <hex>=書き込み / S <時刻>=全員の判定を出す
+// 標準入力: H <時刻> <id>=本体で現在地を変える / C=接続 / D=切断 / R=状態を読む / L=メインループ1回 / W <hex>=書き込み / S <時刻>=全員の判定を出す
 #include <NimBLEDevice.h>
 #include <ArduinoJson.h>
 #include <iostream>
@@ -11,12 +11,12 @@ std::vector<NimBLECharacteristic*> g_chr;
 NimBLEServerCallbacks* g_server = nullptr;
 extern int64_t g_previewNow;
 uint32_t millis() { return 0; }
-static Venue venue; static std::vector<Item> items; static String area; static bool image = false; static size_t imageLen = 0;
+static Venue venue; static std::vector<Item> items; static String area; static int64_t now = 0, locAt = 0; static const char* locSrc = "none"; static bool image = false; static size_t imageLen = 0;
 static String state(const char* st, const String& msg) {
   JsonDocument d; d["st"] = st;
   if (msg.length()) d["msg"] = msg.c_str();
-  d["fw"] = "0.5.0-test"; d["items"] = (int)items.size(); d["area"] = area.c_str(); d["standby"] = image;
-  if (!msg.length()) { d["caps"].add("theme"); d["caps"].add("standby"); }
+  d["fw"] = "0.5.0-test"; d["items"] = (int)items.size(); d["area"] = area.c_str(); d["standby"] = image; d["locAt"] = locAt; d["locSrc"] = locSrc;
+  if (!msg.length()) { d["caps"].add("theme"); d["caps"].add("standby"); d["caps"].add("watchLocation"); }
   std::string s; serializeJson(d, s); return String(s);
 }
 static void loopOnce() {
@@ -30,13 +30,14 @@ static void loopOnce() {
     JsonDocument doc;
     if (deserializeJson(doc, p, n)) { ble::notifyStatus("{\"st\":\"err\",\"msg\":\"JSON\"}"); return; }
     JsonObjectConst r = doc.as<JsonObjectConst>();
-    if (r["clock"].is<int64_t>()) sum += "時計 ";
+    if (r["clock"].is<int64_t>()) now = r["clock"], sum += "時計 ";
     if (r["venue"].is<JsonObjectConst>() && parseVenueObj(r["venue"], venue, err)) sum += "会場 ";
     if (r["theme"].is<JsonObjectConst>()) sum += "見た目 ";
     if (r["standby"].isNull() && r.containsKey("standby")) { image = false; sum += "消去 "; }
     if (r["appearances"].is<JsonArrayConst>() && parseAppearancesArr(r["appearances"], items, err)) sum += "出演 ";
     JsonObjectConst l = r["location"];
     if (!l.isNull()) {
+      locAt = now; locSrc = "phone";
       const char* id = l["area"].is<const char*>() ? l["area"].as<const char*>() : l["booth"].as<const char*>();
       const Rect* a = id ? venue.findAny(id) : nullptr;
       if (l["lat"].is<double>() && venue.hasGeo) {  // main.cpp のGPS換算（northDeg=0の場合）
@@ -63,6 +64,11 @@ int main(int, char** av) {
     if (c == 'D') g_server->onDisconnect(nullptr);
     if (c == 'R') { auto v = g_chr[1]->getValue(); printf("R %.*s\n", (int)v.length(), (const char*)v.data()); }
     if (c == 'L') loopOnce();
+    if (c == 'H') {  // 本体の操作で現在地を変える: H <時刻> <id>
+      size_t sp = line.find(' ', 2); locAt = std::stoll(line.substr(2)); area = line.substr(sp + 1).c_str(); locSrc = "watch";
+      JsonDocument d; d["st"] = "loc"; d["area"] = area.c_str(); d["locAt"] = locAt; d["locSrc"] = locSrc;
+      std::string s; serializeJson(d, s); ble::notifyStatus(String(s));
+    }
     if (c == 'W') {
       std::vector<uint8_t> b;
       for (size_t i = 2; i + 1 < line.size(); i += 2) b.push_back((uint8_t)std::stoi(line.substr(i, 2), nullptr, 16));

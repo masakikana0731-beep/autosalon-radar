@@ -28,7 +28,7 @@ await ctx.addInitScript(() => {
   st.startNotifications = async () => {}; st.readValue = async () => view((await watchCmd('R'))[0].slice(2));
   const rx = { writeValueWithResponse: async p => { if (!on) throw new Error('切断'); fire(await watchCmd('W ' + [...p].map(x => x.toString(16).padStart(2, '0')).join(''))); if (p[0] === 3) setTimeout(async () => fire(await watchCmd('L')), 60); } };
   const gatt = { connect: async () => { if (window.far) throw new Error('届かない'); on = true; await watchCmd('C'); return { getPrimaryService: async () => ({ getCharacteristic: async u => u.includes('0002') ? rx : st }) }; }, disconnect: () => { if (on) { on = false; watchCmd('D'); dv.dispatchEvent(new Event('gattserverdisconnected')); } } };
-  Object.assign(dv, { id: 'w1', name: 'AS-Radar-TEST', gatt }); window.dropWatch = () => gatt.disconnect();
+  Object.assign(dv, { id: 'w1', name: 'AS-Radar-TEST', gatt }); window.dropWatch = () => gatt.disconnect(); window.press = async s => fire(await watchCmd(s));
   Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dv } });
 });
 const page = await ctx.newPage(), errs = [];
@@ -65,6 +65,13 @@ assert.equal(JSON.parse((await cmd('R'))[0].slice(2)).area, '1'); ok('地図か�
 // 切れている間の変更が、つなぎ直しで届く
 await tab('list'); await page.fill('#q', ''); await page.evaluate(() => { window.far = true; dropWatch(); }); await page.click('#list .tick >> nth=0'); await page.waitForTimeout(500);
 assert.equal(await page.textContent('#pillText'), 'つなぎ直し中'); await page.evaluate(() => { window.far = false; }); await synced(); ok('切れても自動でつなぎ直して、間の変更を送る');
+// 本体の「ここに着いた」がスマホの現在地になる。送り返さない・古い通知では戻さない
+const whereIs = () => page.textContent('#whereName'), press = (t, id) => page.evaluate(s => window.press(s), `H ${t} ${id}`), sec = () => Math.floor(Date.now() / 1000), src = async () => JSON.parse((await cmd('R'))[0].slice(2));
+await page.waitForTimeout(1100); await press(sec(), '6'); await page.waitForTimeout(1200); assert.equal(await whereIs(), 'ホール6'); await synced(); assert.equal((await src()).locSrc, 'watch'); ok('本体で現在地を変えるとスマホも変わり、送り返さない');
+await page.waitForTimeout(1100); await page.click('#where'); await page.click('[data-h="2"]'); await press(sec() - 30, '7'); await page.waitForTimeout(1200); assert.equal(await whereIs(), 'ホール2'); await press(sec() + 9999, '7'); await page.waitForTimeout(300); assert.equal(await whereIs(), 'ホール2'); ok('古い通知や時計の合っていない通知では、スマホの現在地が戻らない');
+await page.waitForTimeout(1100); await page.evaluate(() => { window.far = true; dropWatch(); }); await press(sec(), '1'); await page.evaluate(() => { window.far = false; }); await synced(); assert.equal(await whereIs(), 'ホール1'); assert.equal((await src()).area, '1'); ok('切れている間に本体で変えた現在地も、つなぎ直すと合う');
+// 送っている最中に本体で押しても、送信は失敗にならない
+await page.waitForTimeout(1100); await tab('watch'); await page.click('#resend'); await press(sec(), '3'); await synced(); await page.waitForTimeout(300); assert.equal(await whereIs(), 'ホール3'); await press(sec() + 2, '1'); await page.waitForTimeout(300); await synced(); ok('送信と重なっても取り違えない');
 // 待機画面
 const jpg = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1000; const g = c.getContext('2d'), s = g.createLinearGradient(0, 0, 0, 1000); s.addColorStop(0, '#1b2a5a'); s.addColorStop(.6, '#ff8a4a'); s.addColorStop(1, '#ffd38a'); g.fillStyle = s; g.fillRect(0, 0, 1600, 1000); g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(800, 560, 130, 0, 7); g.fill(); g.fillStyle = '#1a1626'; g.beginPath(); g.moveTo(0, 1000); g.lineTo(0, 760); g.lineTo(500, 560); g.lineTo(900, 780); g.lineTo(1300, 600); g.lineTo(1600, 740); g.lineTo(1600, 1000); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
 await tab('watch'); await page.setInputFiles('#photo', { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(jpg, 'base64') });

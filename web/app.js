@@ -225,13 +225,26 @@ function renderPill() {
   $('bar').hidden = !sending; $('bar').firstElementChild.style.width = pct * 100 + '%';
 }
 link.addEventListener('progress', e => { pct = e.detail; renderPill(); });
-link.addEventListener('status', e => log('StopWatch: ' + (e.detail.msg || e.detail.st)));
+// 本体で選んだ現在地に合わせる。スマホで選んだ時刻より新しいときだけ（古い通知で戻さない）
+function takeLoc(s) {
+  const now = M.nowSec();
+  if (s.locSrc !== 'watch' || !s.area || !(s.locAt > (myLoc()?.at || 0)) || s.locAt > now + 60) return;   // 時計が合っていない本体の値も使わない
+  if (S.trial && (gps.on || !S.trial.geo)) return;   // お試し中はGPSが優先
+  const r = M.findRect(venue, s.area);
+  if (!r) return;
+  const l = { id: s.area, at: s.locAt };
+  if (S.trial) S.trial.loc = l; else S.loc = l;
+  S.ack.loc = sig([locMsg(), locAt()]);              // 本体はもう知っているので、送り返さない
+  changed(); toast(`StopWatchで現在地を${areaName(r)}にしました`);
+}
+link.addEventListener('status', e => { const s = e.detail; log('StopWatch: ' + (s.st === 'loc' ? '現在地 ' + s.area : s.msg || s.st)); takeLoc(s); });
 link.addEventListener('state', e => {
   log({ idle: '切断', connecting: '接続中', connected: '接続しました ' + link.name, lost: '切れました。StopWatchは最後のデータで動き続けます' }[e.detail]);
   if (e.detail === 'connected') {
     // 本体のデータが消えていたら、送信済みの記録があっても全部送る
     if (S.watch !== link.device.id || link.info.items === 0) { S.ack = {}; full = true; S.watch = link.device.id; }
     if (!S.trial && S.loc && link.info.area === '') delete S.ack.loc;
+    takeLoc(link.info);     // 切れている間に本体で選んだ分
     trouble = '';
     full = true;            // 時計合わせも兼ねて、つないだときは必ず出演を送る
     queueSync(100);

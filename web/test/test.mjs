@@ -19,7 +19,7 @@ const last = o => JSON.parse(o.at(-1).slice(2));
 let n = 0; const ok = s => console.log(`ok ${++n} ${s}`);
 
 await cmd('C');
-assert.deepEqual(JSON.parse((await cmd('R'))[0].slice(2)).caps, ['theme', 'standby']); ok('接続直後に機能一覧が読める');
+assert.deepEqual(JSON.parse((await cmd('R'))[0].slice(2)).caps, ['theme', 'standby', 'watchLocation']); ok('接続直後に機能一覧が読める');
 
 // 本番データに、時刻あり・日またぎ前後・ブース位置ありの例を足して送る
 const extra = [['ホール5', '15:00', '15:45'], ['西ホール', '10:05', null], ['中ホール', '23:50', null], [null, null, null]].map(([hall, startTime, endTime], i) => ({ id: 500 + i, personName: 'テスト' + i, boothName: 'テスト', boothNumber: i ? null : '514', hall, eventDate: '2027-01-15', startTime, endTime, favoriteLevel: i % 4, status: 'unconfirmed' }));
