@@ -39,6 +39,8 @@ extern String lastMsg;
 extern uint32_t lastMsgUntil;
 extern std::vector<int> popupIdx;
 extern uint32_t popupUntil;
+extern int popupSel;  // 吹き出しの中で選んでいる人（popupIdx の添字）。A長押し・Bはこの人に効く
+bool popupActive();   // 吹き出しが出ていて、番号が今の items の範囲内か
 extern int trackId;  // 追いかけ中の出演のid（-1 = なし）
 extern std::vector<Blip> blips;
 extern int W, H, CX, CY;

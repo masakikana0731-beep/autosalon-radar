@@ -24,6 +24,7 @@ uint32_t lastMsgUntil = 0;
 std::vector<int> popupIdx;
 uint32_t popupUntil = 0;
 int trackId = -1;
+int popupSel = 0;
 int W = 466, H = 466, CX = 233, CY = 233;
 
 int hwBatteryLevel() { return 78; }
@@ -107,6 +108,12 @@ int main(int argc, char** argv) {
   drawRadar(s, g_previewNow); drawOverlay(s, g_previewNow); save(s, outDir + "popup_demo.ppm");
   popupIdx.clear();
   drawStatus(s, g_previewNow); save(s, outDir + "status_demo.ppm");
+
+  // 重なった6人の吹き出しで5人目を選んでいるところ（2人目を追いかけ中）
+  trackId = items[1].id;
+  popupIdx = {0, 1, 2, 3, 4, 5}; popupSel = 4; popupUntil = g_ms + 5000;
+  drawRadar(s, g_previewNow); drawOverlay(s, g_previewNow); save(s, outDir + "popup_many.ppm");
+  popupIdx.clear(); popupSel = 0;
 
   // 追いかけ中（デモの2人目）
   trackId = items[1].id;

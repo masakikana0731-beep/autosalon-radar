@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.6.0";
+const char* FW_VERSION = "0.6.1";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -36,6 +36,7 @@ Screen screen = Screen::Radar;
 int W = 466, H = 466, CX = 233, CY = 233;
 std::vector<int> popupIdx;
 uint32_t popupUntil = 0;
+int popupSel = 0;
 int trackId = -1;
 static const float WALK_M_PER_MIN = 40;  // 歩く速さ（web/model.js の WALK_M_PER_MIN と同じ）
 static const int DEPART_MARGIN_MIN = 5;  // そろそろ出発の余裕（仮決め）
@@ -278,6 +279,7 @@ static void checkNotifications() {
 static void loadDemo() {
   // 表示確認用の架空データ（実データは上書きしない。何も受け取っていないときだけ使う）
   demoMode = true;
+  popupIdx.clear();  // 番号が変わるので吹き出しは閉じる
   items.clear();
   int64_t now = clockValid() ? nowUtc() : 0;
   struct D { const char* n; const char* hall; int fav; int startMin; bool seen; };
@@ -311,6 +313,7 @@ static void applyItems(std::vector<Item>&& fresh) {
   for (auto& n : fresh)
     for (auto& o : items)
       if (o.id == n.id && o.startEpoch == n.startEpoch) { n.notified = o.notified; break; }
+  popupIdx.clear();  // 番号が変わるので吹き出しは閉じる（古い番号で範囲外を読まないように）
   items = std::move(fresh);
   placeItems(items, venue);
   if (trackId >= 0) {  // 追いかけ中の人がいなくなったら解除
@@ -677,8 +680,8 @@ static void handleInput() {
       saveSettings();
     }
   } else {
-    bool popup = screen == Screen::Radar && !popupIdx.empty() && (int32_t)(popupUntil - millis()) > 0;
-    Item* pit = popup ? &items[popupIdx[0]] : nullptr;
+    bool popup = screen == Screen::Radar && popupActive();
+    Item* pit = popup ? &items[popupIdx[popupSel]] : nullptr;
     if (M5.BtnA.wasClicked()) { settings.rangeIdx = (settings.rangeIdx + 1) % NRANGES; saveSettings(); toast("レンジ " + String((int)RANGES[settings.rangeIdx]) + "m", 1200); }
     if (pit && M5.BtnB.wasClicked()) {  // 吹き出し中のB: この人を追いかける／やめる
       if (trackId == pit->id) { trackId = -1; toast("追いかけ解除", 1500); }
@@ -720,10 +723,17 @@ static void handleInput() {
         if (dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; best = i; }
       }
       if (best >= 0) {
-        popupIdx = blips[best].members;
-        auto lead = std::find(popupIdx.begin(), popupIdx.end(), blips[best].lead);  // 代表の人を先頭に（A長押し・Bの対象）
-        if (lead != popupIdx.end()) std::iter_swap(popupIdx.begin(), lead);
-        popupUntil = millis() + 5000;
+        std::vector<int> m = blips[best].members;
+        auto lead = std::find(m.begin(), m.end(), blips[best].lead);  // 代表の人を先頭に
+        if (lead != m.end()) std::iter_swap(m.begin(), lead);
+        if (popupActive() && popupIdx == m) {
+          popupSel = (popupSel + 1) % m.size();  // 同じ所をもう一度タップ: 次の人を選ぶ
+          popupUntil = millis() + 10000;          // 選んでいる間は長めに出す
+        } else {
+          popupIdx = m;
+          popupSel = 0;
+          popupUntil = millis() + (m.size() > 1 ? 10000 : 5000);
+        }
       }
       else popupIdx.clear();
     }
