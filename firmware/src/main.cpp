@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.5.0";
+const char* FW_VERSION = "0.5.1";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -490,7 +490,11 @@ static void handleMessage(char* buf, size_t len) {
     else summary += "現在地不明 ";
   }
   if (summary.isEmpty()) summary = "変更なし";
-  toast("受信: " + summary);
+  // 時計と現在地だけの受信（GPSで歩きながら何度も来る）は画面に出さない。返事は送る
+  String rest = summary;
+  rest.replace("時計 ", "");
+  rest.replace("現在地 ", "");
+  if (!rest.isEmpty()) toast("受信: " + summary);
   replyStatus("ok", summary);
 }
 
