@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.6.1";
+const char* FW_VERSION = "0.6.2";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -716,7 +716,11 @@ static void handleInput() {
         toast("現在地(手動): " + areaLabel(loc.areaId), 1500);
       }
     }
-    if (screen == Screen::Radar && td.wasClicked()) {
+    if (screen == Screen::Radar && td.wasClicked() && inPopupBox(td.x, td.y)) {
+      // 吹き出しの枠内のタップ: 次の人を選ぶ（1人だけなら表示を延ばすだけ）。下に隠れたビーコンを押さずに済むように
+      popupSel = (popupSel + 1) % popupIdx.size();
+      popupUntil = millis() + 10000;
+    } else if (screen == Screen::Radar && td.wasClicked()) {
       int best = -1, bd = 36 * 36;
       for (int i = 0; i < (int)blips.size(); i++) {
         int dx = blips[i].x - td.x, dy = blips[i].y - td.y;
