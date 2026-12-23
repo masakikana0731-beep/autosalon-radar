@@ -494,4 +494,15 @@ addEventListener('resize', () => { if (S.tab === 'map') renderMap(M.nowSec()); }
 
 load();
 navigator.storage?.persist?.().catch(() => {});
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => log('オフラインの準備に失敗: ' + e.message));
+// 電波なしで開けるかを、開くたびに確かめて画面に出す
+async function checkOffline() {
+  const say = s => { $('offNote').textContent = '電波なしで開く準備: ' + s; };
+  say('確認中');
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    const sw = (await navigator.serviceWorker.ready).active, ch = new MessageChannel();
+    const ok = await new Promise((yes, no) => { ch.port1.onmessage = e => yes(e.data.ready); setTimeout(() => no(new Error('返事がありません')), 20000); sw.postMessage('offline?', [ch.port2]); });
+    say(ok ? 'できています' : 'まだです。電波のある所で開き直してください');
+  } catch (e) { say('できませんでした。電波のある所で開き直してください'); log('オフラインの準備に失敗: ' + e.message); }
+}
+checkOffline();

@@ -54,7 +54,8 @@
 ## 未完了タスク
 
 - [x] スマホ版を静的ページとして `web/` に実装 … 実機確認待ち
-- [ ] GitHub Pages で `web/` を公開（まさき。設定はリポジトリの Settings → Pages）
+- [x] GitHub Pages で `web/` を公開（2026-12-23、公開元は claude/phone-tool ブランチ）。mainへ入れたら公開元もmainに変えること（先にブランチを消すと公開が止まる）
+- [ ] 会場へ行く前に、スマホで「電波なしで開く準備: できています」を見て、機内モードで一度開いてみる（同じ github.io の釣りログ・酒ラベル帳を開いたあとは特に）
 - [x] StopWatchファームウェア初版（レーダー画面、JSON読み込み、バイブ通知）… 実機確認待ち
 - [x] スマホ→StopWatchのJSON転送方式の確定 → BLE（`docs/ble-protocol.md`）。開発用にUSBシリアルも可
 - [ ] StopWatch: 今入っている全部盛りファームのFlash全体バックアップ（16MB）→ 実機書き込み（PC側Claude）

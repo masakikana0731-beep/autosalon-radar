@@ -75,7 +75,9 @@ await page.click('#presets [data-i="1"]'); await page.click('#sendTheme'); await
 for (const l of ['day', 'pink']) { await tab('watch'); await page.selectOption('#look', l); await tab('list'); await shot('13_' + l); }
 // 読み直しても残る・オフライン
 const favs = () => page.evaluate(() => JSON.parse(localStorage['autosalon-radar.v1']).my); const f0 = await favs();
-await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForSelector('#list li'); await ctx.setOffline(true); srv.closeAllConnections(); srv.close();
+const offOk = () => page.waitForFunction(() => /できています/.test(document.querySelector('#offNote').textContent), null, { timeout: 15000 });
+await offOk(); await page.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); }); await page.reload(); await offOk(); ok('保存分を消されても、開き直すと取り直す');
+await page.reload(); await page.waitForSelector('#list li'); await ctx.setOffline(true); srv.closeAllConnections(); srv.close();
 await page.reload(); await page.waitForSelector('#list li[data-id]'); assert.equal(await page.locator('#list li').count(), 81); assert.deepEqual(await favs(), f0); ok('電波なしで開き直しても81件とお気に入りが残る');
 await page.setViewportSize({ width: 340, height: 640 }); for (const t of ['radar', 'list', 'map', 'watch']) { await tab(t); await shot('14_small_' + t); } ok('幅340でもはみ出さない');
 const real = errs.filter(e => !/ERR_|Failed to (load|fetch)/.test(e)); assert.deepEqual(real, []); ok('画面のエラーなし');
