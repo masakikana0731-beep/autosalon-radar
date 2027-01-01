@@ -225,12 +225,56 @@ static void aaLine(float xa, float ya, float xb, float yb, float w, C3 c, float 
   int y0 = floorf(min(ya, yb) - hw - 1), y1 = ceilf(max(ya, yb) + hw + 1);
   float dx = xb - xa, dy = yb - ya, L2 = dx * dx + dy * dy;
   markDirty(x0, y0, x1, y1);
-  for (int y = y0; y <= y1; y++)
-    for (int x = x0; x <= x1; x++) {
+  x0 = max(x0, 0); x1 = min(x1, PW - 1); y0 = max(y0, 0); y1 = min(y1, PH - 1);
+  float L = sqrtf(L2), rr = hw + 1.5f;
+  for (int y = y0; y <= y1; y++) {
+    // 斜めの長い線でも、その行で線に近い範囲だけを調べる（外接四角を全部なめると遅い）
+    int xs = x0, xe = x1;
+    if (fabsf(dy) > 0.01f * L) {
+      float xc = xa + dx * (y - ya) / dy, half = rr * L / fabsf(dy);
+      xs = max(x0, (int)floorf(xc - half)); xe = min(x1, (int)ceilf(xc + half));
+    }
+    for (int x = xs; x <= xe; x++) {
       float t = L2 > 0 ? constrain(((x - xa) * dx + (y - ya) * dy) / L2, 0.0f, 1.0f) : 0;
       float d = hypotf(x - (xa + t * dx), y - (ya + t * dy));
       blend(x, y, c, constrain(hw + 0.5f - d, 0.0f, 1.0f) * alpha);
     }
+  }
+}
+
+// 多角形を縁のぼかしなしで塗る（地図の建物など数が多いもの用。縁は aaLine で描く）
+static void fillPolyFlat(const float* px, const float* py, int n, C3 c, float alpha) {
+  float miny = 1e9, maxy = -1e9;
+  for (int i = 0; i < n; i++) { miny = min(miny, py[i]); maxy = max(maxy, py[i]); }
+  int y0 = max(0, (int)ceilf(miny - 0.5f)), y1 = min(PH - 1, (int)floorf(maxy - 0.5f));
+  float xs[64];
+  for (int y = y0; y <= y1; y++) {
+    float qy = y + 0.5f;
+    int m = 0;
+    for (int i = 0, j = n - 1; i < n && m < 64; j = i++)
+      if ((py[i] > qy) != (py[j] > qy)) xs[m++] = px[i] + (qy - py[i]) * (px[j] - px[i]) / (py[j] - py[i]);
+    std::sort(xs, xs + m);
+    for (int k = 0; k + 1 < m; k += 2) {
+      int xa = max(0, (int)ceilf(xs[k] - 0.5f)), xb = min(PW - 1, (int)floorf(xs[k + 1] - 0.5f));
+      for (int x = xa; x <= xb; x++) blend(x, y, c, alpha);
+    }
+  }
+}
+
+// 角の丸い四角の中を暗くする（地図の上に文字を置くパネル用）
+static void shadePanel(int x0, int y0, int x1, int y1, int r, float k) {
+  markDirty(x0, y0, x1, y1);
+  int kk = (int)(k * 256);
+  for (int y = max(0, y0); y <= min(PH - 1, y1); y++) {
+    int dyc = y < y0 + r ? y0 + r - y : (y > y1 - r ? y - (y1 - r) : 0);
+    int inset = dyc ? r - (int)sqrtf((float)(r * r - dyc * dyc)) : 0;
+    uint16_t* row = PB + y * PW;
+    for (int x = max(0, x0 + inset); x <= min(PW - 1, x1 - inset); x++) {
+      int rr, gg, bb;
+      unpack(row[x], rr, gg, bb);
+      row[x] = pack((rr * kk) >> 8, (gg * kk) >> 8, (bb * kk) >> 8);
+    }
+  }
 }
 
 // 多角形（凸でなくてよい）を 4x4 の小さな点で覆う割合を数えて塗る
@@ -427,17 +471,43 @@ static void buildLayers(M5Canvas& g) {
       C3 c = {(uint8_t)(a.r + (b.r - a.r) * k), (uint8_t)(a.g + (b.g - a.g) * k), (uint8_t)(a.b + (b.b - a.b) * k)};
       blend(x, y, c, constrain(R_OUTER + 0.5f - d, 0.0f, 1.0f));
     }
-  for (int k = 1; k <= 3; k++) aaRing(CX, CY, R_PLOT * k / 4.0f, 1.0f, GRID_DIM);
-  aaRing(CX, CY, R_PLOT, 1.4f, GRID);
-  aaRing(CX, CY, R_OUTER - 1, 2.2f, GRID);
-  aaLine(CX - R_PLOT, CY, CX + R_PLOT, CY, 1.0f, GRID_DIM);
-  aaLine(CX, CY - R_PLOT, CX, CY + R_PLOT, 1.0f, GRID_DIM);
-  if (theme.showTicks) for (int i = 0; i < 72; i++) {  // 5度ごとの目盛り（30度ごとに長く）
-    float a = i * 5 * DEG_TO_RAD, len = (i % 6 == 0) ? 10 : 4;
-    float sx = sinf(a), sy = -cosf(a);
-    aaLine(CX + sx * (R_OUTER - 3), CY + sy * (R_OUTER - 3), CX + sx * (R_OUTER - 3 - len), CY + sy * (R_OUTER - 3 - len), 1.2f, i % 6 == 0 ? GRID : GRID_DIM);
+  // 外周の枠（計器のベゼル）: レンジ端の外側を一段暗くする
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) {
+      float d = hypotf(x - CX, y - CY);
+      if (d > R_PLOT + 1 && d < R_OUTER + 1) blend(x, y, c3(0, 0, 0), 0.55f * constrain(d - R_PLOT - 1, 0.0f, 1.0f) * constrain(R_OUTER + 0.5f - d, 0.0f, 1.0f));
+    }
+  // 距離の輪: 内側は点線、レンジ端は実線
+  for (int k = 1; k <= 3; k++) {
+    float r = R_PLOT * k / 4.0f;
+    int nd = (int)(2 * PI * r / 6);  // 約6pxごとの点
+    for (int i = 0; i < nd; i++) {
+      float a = i * 2 * PI / nd;
+      aaDisc(CX + r * sinf(a), CY - r * cosf(a), 0.8f, GRID_DIM);
+    }
   }
-  if (theme.showNorth) txt(*baseLayer, "N", CX, 22, 24, theme.north, AL_CENTER);
+  aaRing(CX, CY, R_PLOT, 1.2f, GRID);
+  aaRing(CX, CY, R_OUTER - 1, 2.0f, GRID);
+  // 十字は中心を空けた破線
+  for (int sgn = -1; sgn <= 1; sgn += 2)
+    for (int d = 16; d < R_PLOT - 4; d += 12) {
+      aaLine(CX + sgn * d, CY, CX + sgn * (d + 6), CY, 1.0f, GRID_DIM);
+      aaLine(CX, CY + sgn * d, CX, CY + sgn * (d + 6), 1.0f, GRID_DIM);
+    }
+  if (theme.showTicks) for (int i = 0; i < 72; i++) {  // 5度ごとの目盛り（30度ごとに長く）
+    float a = i * 5 * DEG_TO_RAD, len = (i % 6 == 0) ? 9 : 4;
+    float sx = sinf(a), sy = -cosf(a);
+    aaLine(CX + sx * (R_OUTER - 4), CY + sy * (R_OUTER - 4), CX + sx * (R_OUTER - 4 - len), CY + sy * (R_OUTER - 4 - len), i % 6 == 0 ? 1.6f : 1.0f, i % 6 == 0 ? GRID : GRID_DIM);
+  }
+  if (theme.showNorth) {  // 方位の文字（北は目立たせ、三角を添える）
+    const int rl = R_PLOT + 14;
+    float px[3] = {(float)CX, (float)CX - 6, (float)CX + 6}, py[3] = {(float)CY - R_OUTER + 3, (float)CY - R_OUTER + 12, (float)CY - R_OUTER + 12};
+    aaPoly(px, py, 3, theme.north);
+    txt(*baseLayer, "N", CX, CY - rl, 16, theme.north, AL_CENTER);
+    txt(*baseLayer, "E", CX + rl, CY, 16, theme.ringLabel, AL_CENTER);
+    txt(*baseLayer, "S", CX, CY + rl, 16, theme.ringLabel, AL_CENTER);
+    txt(*baseLayer, "W", CX - rl, CY, 16, theme.ringLabel, AL_CENTER);
+  }
 
   bindTarget(*plainLayer);
   aaRing(CX, CY, R_OUTER - 1, 2.2f, GRID);
@@ -462,7 +532,7 @@ static void beginFrame(M5Canvas& g, bool radar) {
   M5Canvas* layer = plainLayer;
   if (radar) {
     float range = RANGES[settings.rangeIdx];
-    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size());
+    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines());
     if (!radarLayer) {
       radarLayer = new M5Canvas();
       radarLayer->setPsram(true);
@@ -664,15 +734,159 @@ static void mapToScreen(float x, float y, float scale, float& sx, float& sy) {
   sy = CY + (dx * s + dy * c) * scale;
 }
 
+// ---------------- 下に敷く地図（OpenStreetMap） ----------------
+// data/basemap.json（firmware/tools/make_basemap.py で作る）を読み、venue と同じ地図座標の線・多角形として持つ。
+// 出典: © OpenStreetMap contributors（ODbL）。公式の会場マップではない。
+enum BmLayer : uint8_t { BM_PARK, BM_WATER, BM_PARKING, BM_BUILDING, BM_PATH, BM_ROAD, BM_ROAD_MAJOR, BM_RAIL, BM_N };
+struct BmLine { uint8_t layer; uint32_t off; uint16_t n; int16_t x0, y0, x1, y1; };
+static std::vector<BmLine> bmLines;
+static int16_t* bmPts = nullptr;
+static uint32_t bmCount = 0;
+
+static int bmLayerOf(const char* k, int len) {
+  static const char* names[] = {"park", "water", "parking", "building", "path", "road", "road_major", "rail"};
+  for (int i = 0; i < BM_N; i++)
+    if ((int)strlen(names[i]) == len && !strncmp(names[i], k, len)) return i;
+  return -1;
+}
+
+// 形式が決まっているので、JSONライブラリを使わずに数字だけ拾う（数万点でもメモリをほとんど使わない）
+bool parseBasemap(const char* s, size_t len) {
+  bmLines.clear();
+  if (bmPts) { heap_caps_free(bmPts); bmPts = nullptr; }
+  bmCount = 0;
+  const char* e = s + len;
+  const char* p = strstr(s, "\"layers\"");
+  if (!p) return false;
+  // 1回目で点の数を数え、2回目で詰める
+  for (int pass = 0; pass < 2; pass++) {
+    uint32_t nPts = 0;
+    const char* q = p + 8;
+    while (q < e && *q != '{') q++;
+    q++;
+    int depth = 0, layer = -1;
+    BmLine cur{};
+    while (q < e) {
+      char ch = *q;
+      if (depth == 0 && ch == '"') {
+        const char* k = ++q;
+        while (q < e && *q != '"') q++;
+        layer = bmLayerOf(k, q - k);
+        q++;
+        continue;
+      }
+      if (depth == 0 && ch == '}') break;
+      if (ch == '[') {
+        depth++;
+        if (depth == 2) { cur = BmLine{(uint8_t)max(layer, 0), nPts, 0, 32767, 32767, -32768, -32768}; }
+        q++;
+        continue;
+      }
+      if (ch == ']') {
+        if (depth == 2 && layer >= 0 && cur.n >= 2 && pass == 1) bmLines.push_back(cur);
+        depth--;
+        q++;
+        continue;
+      }
+      if (depth == 2 && (ch == '-' || (ch >= '0' && ch <= '9'))) {
+        char* end;
+        long x = strtol(q, &end, 10);
+        q = end;
+        while (q < e && (*q == ',' || *q == ' ')) q++;
+        long y = strtol(q, &end, 10);
+        q = end;
+        if (layer >= 0) {
+          if (pass == 1) {
+            bmPts[nPts * 2] = (int16_t)x;
+            bmPts[nPts * 2 + 1] = (int16_t)y;
+            cur.x0 = min<int16_t>(cur.x0, x); cur.y0 = min<int16_t>(cur.y0, y);
+            cur.x1 = max<int16_t>(cur.x1, x); cur.y1 = max<int16_t>(cur.y1, y);
+          }
+          nPts++;
+          cur.n++;
+        }
+        continue;
+      }
+      q++;
+    }
+    if (pass == 0) {
+      if (!nPts) return false;
+      bmPts = (int16_t*)heap_caps_malloc(nPts * 4, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+      if (!bmPts) return false;
+    }
+    bmCount = nPts;
+  }
+  std::stable_sort(bmLines.begin(), bmLines.end(), [](const BmLine& a, const BmLine& b) { return a.layer < b.layer; });
+  return !bmLines.empty();
+}
+
+int basemapLines() { return bmLines.size(); }
+
+static void drawBasemap(float scale) {
+  if (!theme.showMap || bmLines.empty() || !loc.valid) return;
+  float t = venue.northDeg * DEG_TO_RAD, c = cosf(t), sn = sinf(t);
+  float reach = (R_PLOT + 4) / scale;  // 画面の円に入る地図の半径(m)
+  static float px[512], py[512];
+  for (auto& L : bmLines) {
+    // 画面の円の外接四角（地図座標で、回転を考えて半径で判定）の外なら描かない
+    if (L.x1 < loc.x - reach * 1.42f || L.x0 > loc.x + reach * 1.42f || L.y1 < loc.y - reach * 1.42f || L.y0 > loc.y + reach * 1.42f) continue;
+    int n = min<int>(L.n, 512);
+    const int16_t* q = bmPts + L.off * 2;
+    float minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+    for (int i = 0; i < n; i++) {
+      float dx = q[i * 2] - loc.x, dy = q[i * 2 + 1] - loc.y;
+      px[i] = CX + (dx * c - dy * sn) * scale;
+      py[i] = CY + (dx * sn + dy * c) * scale;
+      minx = min(minx, px[i]); maxx = max(maxx, px[i]); miny = min(miny, py[i]); maxy = max(maxy, py[i]);
+    }
+    if (maxx < CX - R_PLOT || minx > CX + R_PLOT || maxy < CY - R_PLOT || miny > CY + R_PLOT) continue;
+    bool closed = n > 3 && q[0] == q[(n - 1) * 2] && q[1] == q[(n - 1) * 2 + 1];
+    bool tiny = (maxx - minx) < 1.5f && (maxy - miny) < 1.5f;
+    switch (L.layer) {
+      case BM_PARK: if (closed) fillPolyFlat(px, py, n, theme.mapPark, 0.9f); break;
+      case BM_PARKING: if (closed) fillPolyFlat(px, py, n, theme.mapParking, 0.9f); break;
+      case BM_WATER:
+        if (closed) fillPolyFlat(px, py, n, theme.mapWater, 1.0f);
+        else for (int i = 0; i + 1 < n; i++) aaLine(px[i], py[i], px[i + 1], py[i + 1], 1.4f, theme.mapWater, 1.0f);
+        break;
+      case BM_BUILDING:
+        if (tiny) break;
+        if (closed) fillPolyFlat(px, py, n, theme.mapBuilding, 1.0f);
+        for (int i = 0; i + 1 < n; i++) aaLine(px[i], py[i], px[i + 1], py[i + 1], 1.0f, theme.mapBuildingEdge, 0.9f);
+        break;
+      case BM_PATH: {
+        if (scale < 0.5f) break;  // 広いレンジでは歩道は描かない（ごちゃつくため）
+        for (int i = 0; i + 1 < n; i++) aaLine(px[i], py[i], px[i + 1], py[i + 1], 0.8f, theme.mapPath, 0.8f);
+        break;
+      }
+      case BM_ROAD: {
+        float w = constrain(scale * 6.0f, 0.8f, 3.0f);
+        for (int i = 0; i + 1 < n; i++) aaLine(px[i], py[i], px[i + 1], py[i + 1], w, theme.mapRoad, 0.9f);
+        break;
+      }
+      case BM_ROAD_MAJOR: {
+        float w = constrain(scale * 12.0f, 1.2f, 5.0f);
+        for (int i = 0; i + 1 < n; i++) aaLine(px[i], py[i], px[i + 1], py[i + 1], w, theme.mapRoadMajor, 0.9f);
+        break;
+      }
+      case BM_RAIL:
+        for (int i = 0; i + 1 < n; i++) aaLine(px[i], py[i], px[i + 1], py[i + 1], 1.0f, theme.mapRail, 0.8f);
+        break;
+    }
+  }
+}
+
 static String hallShort(const Rect& r) {
   if (r.id == "EV") return "EV";
   return r.id;
 }
 
 static void drawVenue(M5Canvas& g, float range) {
-  if (!loc.valid || !theme.showHalls) return;
+  if (!loc.valid) return;
   float scale = R_PLOT / range;
   clipR = R_PLOT - 1;
+  drawBasemap(scale);
+  if (!theme.showHalls) { clipR = 0; return; }
   const C3 edge = theme.hallEdge, fillHere = theme.hallHere, boothC = theme.booth;
   auto rectPoly = [&](const Rect& r, float* px, float* py) {
     mapToScreen(r.x0, r.y0, scale, px[0], py[0]);
@@ -684,9 +898,9 @@ static void drawVenue(M5Canvas& g, float range) {
     if (r.kind != "hall") continue;
     float px[4], py[4];
     rectPoly(r, px, py);
-    if (r.id == loc.areaId) aaPoly(px, py, 4, fillHere, 0.18f);  // 今いるホールは薄く塗る
+    if (r.id == loc.areaId) aaPoly(px, py, 4, fillHere, 0.28f);  // 今いるホールは薄く塗る
     float a = r.tentative ? 0.45f : 0.8f;                        // 位置が仮置きのホールは薄く
-    for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.2f, edge, a);
+    for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.6f, edge, a);
   }
   if (range <= theme.boothMaxRange)
     for (auto& r : venue.booths) {
@@ -753,7 +967,11 @@ void drawRadar(M5Canvas& g, int64_t now) {
     }
   }
 
-  // 自分（中心）
+  // 自分（中心）: 点と輪、ゆっくり広がる波紋
+  if (theme.showRipple) {
+    float ph = (ms % 2400) / 2400.0f;
+    aaRing(CX, CY, 10 + 46 * ph, 1.4f, theme.meRing, 0.55f * (1 - ph) * (1 - ph));
+  }
   aaDisc(CX, CY, 5, theme.me);
   aaRing(CX, CY, 9, 1.5f, theme.meRing);
 
@@ -778,14 +996,20 @@ void drawRadar(M5Canvas& g, int64_t now) {
   if (clockValid()) snprintf(buf, sizeof(buf), "%02d:%02d", t.tm_hour, t.tm_min);
   else snprintf(buf, sizeof(buf), "--:--");
   const int S = theme.sizeSmall;
-  if (theme.showClock) txt(g, buf, CX, 54, theme.sizeClock, theme.text, AL_CENTER);
+  // 上のパネル: 時刻を真ん中に、左に電池、右にBT（地図の上でも読めるよう下を暗くする）
+  if (theme.showClock || theme.showStatusRow) shadePanel(CX - 104, 44, CX + 104, 84, 16, theme.panelShade);
+  if (theme.showClock) txt(g, buf, CX, 64, theme.sizeClock, theme.text, AL_CENTER);
   int bat = hwBatteryLevel();
   if (theme.showStatusRow) {
-    txt(g, String(bat) + "%" + (hwCharging() ? "+" : ""), CX - 80, 66, S, bat >= 0 && bat < 20 ? theme.batLow : theme.batOk, AL_CENTER);
-    txt(g, hwBleConnected() ? "BT接続" : "BT待機", CX + 80, 66, S, hwBleConnected() ? theme.bleOn : theme.bleOff, AL_CENTER);
+    txt(g, String(bat) + "%" + (hwCharging() ? "+" : ""), CX - 70, 64, S, bat >= 0 && bat < 20 ? theme.batLow : theme.batOk, AL_CENTER);
+    txt(g, hwBleConnected() ? "BT" : "BT-", CX + 72, 64, S, hwBleConnected() ? theme.bleOn : theme.bleOff, AL_CENTER);
   }
-  if (demoMode) txt(g, "デモ表示", CX, 82, S, theme.warn, AL_CENTER);
-  else if (!clockValid()) txt(g, "時計未設定", CX, 82, S, theme.warn, AL_CENTER);
+  String warn = demoMode ? "デモ表示" : (!clockValid() ? "時計未設定" : "");
+  if (warn.length()) {
+    int ww = txtWidth(warn, S) / 2 + 10;
+    shadePanel(CX - ww, 90, CX + ww, 110, 9, theme.panelShade);
+    txt(g, warn, CX, 100, S, theme.warn, AL_CENTER);
+  }
 
   // 下部: 追いかけ中ならその人、そうでなければ次の出番と近いお気に入り
   int ti = -1;
@@ -793,7 +1017,10 @@ void drawRadar(M5Canvas& g, int64_t now) {
     for (int i = 0; i < (int)items.size(); i++) if (items[i].id == trackId) { ti = i; break; }
   int ni = ti >= 0 ? -1 : nextUpIndex(now);
   int yy = 322;
-  if (theme.showNext) aaLine(CX - 150, yy - 22, CX + 150, yy - 22, 1.0f, theme.grid);
+  if (theme.showNext || ti >= 0) {  // 下のパネル（角の丸い暗い板＋上の縁に細い線）
+    shadePanel(CX - 156, yy - 24, CX + 156, yy + 66, 18, theme.panelShade);
+    aaLine(CX - 120, yy - 24, CX + 120, yy - 24, 1.2f, theme.panelEdge, 0.9f);
+  }
   if (ti >= 0) {
     // 追いかけ中: 名前・大きな矢印・距離・出番まで。矢印は北が上（体の向きでは回らない）なので印を付ける
     auto& it = items[ti];
@@ -843,7 +1070,11 @@ void drawRadar(M5Canvas& g, int64_t now) {
       if (ago >= 1) where += " " + String((int)ago) + "分前";
     }
   }
-  if (theme.showWhere) txt(g, where, CX, 432, S, theme.where, AL_CENTER);
+  if (theme.showWhere) {
+    int ww = min(120, txtWidth(where, S) / 2 + 10);
+    shadePanel(CX - ww, 398, CX + ww, 420, 10, theme.panelShade);
+    txt(g, where, CX, 409, S, theme.where, AL_CENTER);
+  }
   uint32_t te = micros();
   // 重さの内訳（100フレームの平均、ms×10）を実機のシリアルで見るため
   static uint32_t sCopy = 0, sSweep = 0, sRest = 0, n = 0;
@@ -904,6 +1135,7 @@ void drawStatus(M5Canvas& g, int64_t now) {
   C3 col = theme.text;
   auto line = [&](const String& s) { txt(g, s, CX, y, 16, col, AL_CENTER); y += 26; };
   line("FW " + String(FW_VERSION) + "  " + hwBleName());
+  if (basemapLines() > 0) { col = theme.ringLabel; line("地図 © OpenStreetMap contributors"); col = theme.text; }
   if (clockValid()) { snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d JST", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min); line(buf); }
   else line("時計未設定（スマホ接続で合わせる）");
   line(demoMode ? "データ: なし（デモ表示中）" : "データ: " + String((int)items.size()) + "件");

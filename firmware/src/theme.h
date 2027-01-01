@@ -24,12 +24,25 @@ struct Theme {
   float sweepTrail = 60.0f;      // 尾の長さ（度）
   float sweepGlow = 0.40f;       // 尾の明るさ（0〜1）
   // ---- 会場の枠 ----
-  C3 hallEdge = {0, 150, 70};
+  C3 hallEdge = {40, 220, 130};
   C3 hallHere = {0, 120, 60};    // 今いるホールの塗り
-  C3 hallLabel = {40, 150, 80};
+  C3 hallLabel = {70, 190, 120};
   C3 hallLabelHere = {90, 220, 130};
   C3 booth = {0, 110, 55};
   int boothMaxRange = 100;       // このレンジ(m)以下でブース枠を描く
+  // ---- 下に敷く地図（OpenStreetMap、data/basemap.json） ----
+  C3 mapBuilding = {0, 22, 15};      // 建物の塗り
+  C3 mapBuildingEdge = {0, 52, 34};  // 建物の縁
+  C3 mapRoad = {0, 42, 28};
+  C3 mapRoadMajor = {0, 66, 44};
+  C3 mapPath = {0, 32, 22};
+  C3 mapRail = {70, 95, 82};
+  C3 mapWater = {0, 18, 42};
+  C3 mapPark = {0, 28, 12};
+  C3 mapParking = {0, 22, 16};
+  // ---- 上下の情報パネル ----
+  float panelShade = 0.35f;      // パネルの下の明るさ（0=真っ黒、1=そのまま）
+  C3 panelEdge = {0, 120, 70};
   // ---- ビーコン・記号 ----
   C3 fav[4] = {{150, 150, 150}, {70, 150, 255}, {255, 110, 190}, {255, 45, 45}};  // Lv0灰 / Lv1青 / Lv2ピンク / Lv3赤
   C3 seenMark = {90, 255, 120};
@@ -54,7 +67,7 @@ struct Theme {
   C3 popupBg = {0, 30, 10};
   C3 toastBg = {40, 40, 0};
   C3 toastText = {255, 230, 120};
-  int sizeClock = 24;            // 文字の大きさ（px、16〜40）
+  int sizeClock = 28;            // 文字の大きさ（px、16〜40）
   int sizeName = 24;             // 次の出番の名前
   int sizeLine = 20;             // 次の出番の2行目・リストの名前
   int sizeSmall = 16;
@@ -70,6 +83,8 @@ struct Theme {
   bool showNearest = true;       // 「近: 〜」
   bool showWhere = true;         // 最下部の現在地
   bool showCount = true;         // 同じ場所の件数
+  bool showMap = true;           // 下に地図を敷く
+  bool showRipple = true;        // 自分の位置から広がる波紋
 };
 
 extern Theme theme;

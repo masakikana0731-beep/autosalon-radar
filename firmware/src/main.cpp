@@ -19,9 +19,10 @@
 #include "ble_link.h"
 #include "psram_alloc.h"
 #include "venue_default.h"
+#include "basemap_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.6.5";
+const char* FW_VERSION = "0.7.0";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -807,6 +808,7 @@ void setup() {
   applyChargeCurrent();
   clockFromRtc();
   loadVenue();
+  if (parseBasemap(BASEMAP_DEFAULT_JSON, strlen(BASEMAP_DEFAULT_JSON))) Serial.printf("basemap: %d lines\n", basemapLines());
   buildManualCandidates();
   loadLocation();
   if (!loadStoredData()) loadDemo();

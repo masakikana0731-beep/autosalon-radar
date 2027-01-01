@@ -57,6 +57,14 @@
 | `src/ui.cpp` | 画面の描画（ハードに触らないのでPCプレビューでも同じコード） |
 | `src/model.*` | データ形式の読み込み、時刻（JST）、範囲の判定 |
 | `src/ble_link.*` | BLE GATT受信（分割・CRC確認） |
-| `tools/gen_venue.py` | `data/venue.json` を `src/venue_default.h` に埋め込む |
+| `tools/gen_venue.py` | `data/venue.json` を `src/venue_default.h` に、`data/basemap.json` を `src/basemap_default.h` に埋め込む（ビルド前に自動） |
+| `tools/make_basemap.py` | OpenStreetMap から会場まわり（半径1.5km）の建物・道路・水辺などを取って `data/basemap.json` を作る（作り直すときだけ。ネット接続が必要） |
 | `tools/ble-sender.html` | BLE送信テスト用ページ（開発用。スマホ版アプリではない） |
 | `tools/preview/` | PCで画面をPPM画像に描くプレビュー（Linux/macOS、SDL2が必要） |
+
+## 下地の地図（FW 0.7.0〜）
+
+- レーダーの下に、会場まわりの建物・道路・線路・水辺・公園を線と塗りで描く。元データは OpenStreetMap（`data/basemap.json`、約190KB、本体のフラッシュに埋め込み）。公式マップ画像は使っていない。
+- 地図の描き直しは現在地・距離の切り替えのときだけ（毎フレームではない）。
+- OpenStreetMap のデータは ODbL 1.0。表示する所に「© OpenStreetMap contributors」を出す決まりがあるので、状態・設定画面に出している。`data/basemap.json` 自体も ODbL のデータで、リポジトリのMITライセンスの対象外。
+- 作り直し: `python tools/make_basemap.py fetch raw.json` → `python tools/make_basemap.py build raw.json`（venue.json の geo と northDeg を使う）。

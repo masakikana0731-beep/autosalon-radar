@@ -4,6 +4,7 @@
 #include <M5GFX.h>
 #include "app.h"
 #include "venue_default.h"
+#include "basemap_default.h"
 #include <fstream>
 #include <sstream>
 #include <cstdlib>
@@ -86,6 +87,7 @@ int main(int argc, char** argv) {
   std::string outDir = argc > 2 ? argv[2] : "out/";
   String err;
   parseVenue(VENUE_DEFAULT_JSON, strlen(VENUE_DEFAULT_JSON), venue, err);
+  printf("basemap: %d\n", parseBasemap(BASEMAP_DEFAULT_JSON, strlen(BASEMAP_DEFAULT_JSON)) ? basemapLines() : 0);
   g_previewNow = jstToUtcEpoch("2027-01-15", "13:40");
 
   M5Canvas s;

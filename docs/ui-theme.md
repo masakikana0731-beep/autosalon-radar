@@ -49,6 +49,8 @@
 | | sweepTrail | 60 | 尾の長さ（度、5〜180） |
 | | sweepGlow | 0.40 | 尾の明るさ（0〜1） |
 | 会場 | hallEdge / hallHere / booth | | ホール枠・今いるホールの塗り・ブース枠 |
+| 下地の地図 | mapBuilding / mapBuildingEdge / mapRoad / mapRoadMajor / mapPath / mapRail / mapWater / mapPark / mapParking | | OpenStreetMap の建物（塗り・縁）・道路・幹線・歩道・線路・水辺・公園・駐車場 |
+| パネル | panelEdge / panelShade（0〜1） | 0.35 | 上下の情報パネルの縁の線と、下の地図を暗くする割合 |
 | | hallLabel / hallLabelHere | | ホール番号（今いるホールは明るく） |
 | | boothMaxRange | 100 | このレンジ(m)以下でブース枠を描く |
 | ビーコン | fav | ["#969696","#4696ff","#ff6ebe","#ff2d2d"] | Lv0〜3 の色（配列） |
@@ -61,6 +63,7 @@
 | | popupEdge / popupBg / toastBg / toastText | | ポップアップと通知 |
 | | sizeClock / sizeName / sizeLine / sizeSmall | 24 / 24 / 20 / 16 | 文字の大きさ（px） |
 | 表示項目 | showNorth / showTicks / showHalls / showHallLabels / showRingLabels | true | N・目盛り・ホール枠・ホール番号・距離 |
+| 表示項目 | showMap / showRipple | true | 下地の地図・自分の位置の波紋 |
 | | showClock / showStatusRow / showNext / showNearest / showWhere / showCount | true | 時刻・電池とBT・次の出番・「近:」・現在地・件数 |
 
 ## 例（琥珀色）
