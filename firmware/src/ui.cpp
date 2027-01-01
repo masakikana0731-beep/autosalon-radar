@@ -534,7 +534,7 @@ static void beginFrame(M5Canvas& g, bool radar) {
   M5Canvas* layer = plainLayer;
   if (radar) {
     float range = RANGES[settings.rangeIdx];
-    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines());
+    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines()) + "," + String((int)basemapMatchesVenue());
     if (!radarLayer) {
       radarLayer = new M5Canvas();
       radarLayer->setPsram(true);
@@ -745,6 +745,9 @@ static void mapToScreen(float x, float y, float scale, float& sx, float& sy) {
 enum BmLayer : uint8_t { BM_PARK, BM_WATER, BM_PARKING, BM_BUILDING, BM_PATH, BM_ROAD, BM_ROAD_MAJOR, BM_RAIL, BM_N };
 struct BmLine { uint8_t layer; uint32_t off; uint16_t n; int16_t x0, y0, x1, y1; };
 static std::vector<BmLine> bmLines;
+static bool bmHasGeo = false;
+static double bmLat0 = 0, bmLng0 = 0;
+static float bmNorth = 0;
 static int16_t* bmPts = nullptr;
 static uint32_t bmCount = 0;
 
@@ -763,6 +766,18 @@ bool parseBasemap(const char* s, size_t len) {
   const char* e = s + len;
   const char* p = strstr(s, "\"layers\"");
   if (!p) return false;
+  // 地図を作ったときの会場の原点と向き（"layers" より前にある）。会場データと違えば描かない
+  auto numAfter = [&](const char* key, double& out) {
+    const char* k = strstr(s, key);
+    if (!k || k > p) return false;
+    k += strlen(key);
+    while (k < p && (*k == ' ' || *k == ':')) k++;
+    out = strtod(k, nullptr);
+    return true;
+  };
+  double d;
+  bmHasGeo = numAfter("\"lat0\"", bmLat0) && numAfter("\"lng0\"", bmLng0);
+  bmNorth = numAfter("\"northDeg\"", d) ? (float)d : 0;
   // 1回目で点の数を数え、2回目で詰める
   for (int pass = 0; pass < 2; pass++) {
     uint32_t nPts = 0;
@@ -827,8 +842,16 @@ bool parseBasemap(const char* s, size_t len) {
 
 int basemapLines() { return bmLines.size(); }
 
+// 下地の地図が今の会場データと同じ原点・向きで作られているか（約10m・0.5度まで同じとみなす）
+bool basemapMatchesVenue() {
+  if (!bmHasGeo) return true;  // 原点の書いていない地図は会場の座標そのものとして扱う
+  if (!venue.hasGeo) return false;
+  return fabs(venue.lat0 - bmLat0) < 1e-4 && fabs(venue.lng0 - bmLng0) < 1e-4 && fabsf(venue.northDeg - bmNorth) < 0.5f;
+}
+
 static void drawBasemap(float scale) {
   if (!theme.showMap || bmLines.empty() || !loc.valid) return;
+  if (!basemapMatchesVenue()) return;  // 別の場所の会場（GPSの試験用など）では幕張の地図を出さない
   float t = venue.northDeg * DEG_TO_RAD, c = cosf(t), sn = sinf(t);
   float reach = (R_PLOT + 4) / scale;  // 画面の円に入る地図の半径(m)
   static float px[512], py[512];
