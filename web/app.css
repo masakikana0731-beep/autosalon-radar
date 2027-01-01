@@ -71,6 +71,7 @@ nav [aria-current]{color:var(--mark);font-weight:700}
 .m3 em{display:block;font-style:normal;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3 em::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:4px}
 .dial{background:var(--ground);padding:62px 16px 4px}
 .dial canvas{display:block;width:100%;max-width:min(100%,52vh);margin:auto;border-radius:50%}
+.credit{margin:0;text-align:center;font-size:12px;background:var(--ground);color:var(--out)}.credit a{color:inherit}
 .ranges{display:flex;justify-content:center;gap:4px;padding:8px 0 12px;background:var(--ground);margin:0}
 .ranges button{border:0;border-radius:22px;background:none;color:var(--out);min-height:44px;padding:0 12px;font-size:20px}
 .ranges [aria-pressed=true]{background:var(--act);color:var(--actInk)}

@@ -45,9 +45,7 @@ let n = 0; const ok = s => console.log(`ok ${++n} ${s}`);
 
 await page.goto(url); await page.waitForSelector('#next li');
 await shot('01_first', true);
-const site = () => page.evaluate(() => JSON.parse(localStorage['autosalon-radar.v1']).site);
-for (let i = 0; i < 40 && !await site(); i++) await page.waitForTimeout(250);
-const st = await site(); assert.ok(st && Math.abs(st.up - 48) < .5, JSON.stringify(st)); await shot('01_real', true); ok('3Dの会場が、実際の地図の建物の位置と向きに合う');
+await page.waitForSelector('.m3'); await page.waitForTimeout(2500); await shot('01_real', true); ok('3D地図が出る');
 await page.click('.m3 >> text="5"'); assert.match(await page.textContent('#homeTitle'), /ホール5/); await page.click('#rail [data-h="5"]'); await page.click('#rail [data-h="3"]'); await page.waitForTimeout(1500); await shot('01_real_near'); await page.click('#rail [data-h="3"]'); await page.click('#m3tilt'); await page.click('#m3ground'); await page.click('#m3all'); await page.waitForTimeout(1500); await shot('01_real_photo'); await page.click('#m3ground'); await page.click('#m3ground'); ok('3D地図の札でホールを選べる・真上と写真に切り替わる');
 await page.click('#where'); await shot('02_where'); await page.click('#sheet [data-h="4"]'); await tab('map'); await shot('03_map', true); await page.click('#zoomAll'); await shot('03_all'); await page.click('#zoomMe'); await tab('radar'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3600); await shot('03_radar');
 ok('現在地を選べる');
@@ -112,7 +110,7 @@ const offOk = () => page.waitForFunction(() => /できています/.test(documen
 await offOk(); await page.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); }); await page.reload(); await offOk(); ok('保存分を消されても、開き直すと取り直す');
 await page.reload(); await page.waitForSelector('#list li'); await ctx.setOffline(true); srv.closeAllConnections(); srv.close();
 await page.reload(); await page.waitForSelector('#list li[data-id]'); assert.equal(await page.locator('#list li').count(), N); assert.deepEqual(await favs(), f0); ok('電波なしで開き直しても全員とお気に入りが残る');
-await tab('real'); await page.waitForSelector('.m3'); await page.waitForTimeout(1500); assert.equal(await page.locator('.m3').count(), 12); await shot('14_offline_real'); ok('電波なしでも3Dの会場と、一度見た地図が出る');
+await page.evaluate(() => caches.delete('autosalon-map-1')); await ctx.unroute(/tiles\.openfreemap\.org|cyberjapandata/); await tab('real'); await page.waitForSelector('.m3'); await page.waitForTimeout(2500); assert.match(await page.textContent('#toast'), /入れてある地図/); assert.equal(await page.locator('.m3').count(), 12); await shot('14_offline_real'); ok('電波なしでも3Dの会場と、スマホに入れた地図が出る');
 await page.setViewportSize({ width: 340, height: 640 }); for (const t of ['real', 'radar', 'list', 'map', 'watch']) { await tab(t); await shot('14_small_' + t); } ok('幅340でもはみ出さない');
 const real = errs.filter(e => !/ERR_|Failed to (load|fetch)/.test(e)); assert.deepEqual(real, []); ok('画面のエラーなし');
 await b.close(); w.stdin.end(); process.exit(0);

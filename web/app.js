@@ -14,13 +14,13 @@ const dayName = d => `${+d.slice(5, 7)}/${+d.slice(8)}（${'日月火水木金�
 
 // ---------------- 保存 ----------------
 const KEY = 'autosalon-radar.v1';
-const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {}, range: 2, look: 'radar', send: { who: 'all', day: '' }, theme: { preset: 0, color: '', size: 0, blip: 10, show: {} }, tab: 'home', view: 'real', ground: 'map', site: null, v3: false, clock: true, trial: null };
+const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {}, range: 2, look: 'radar', send: { who: 'all', day: '' }, theme: { preset: 0, color: '', size: 0, blip: 10, show: {} }, tab: 'home', view: 'real', ground: 'map', v3: false, clock: true, trial: null };
 let S = structuredClone(fresh);
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壊れていたら初期値 */ }
 if (S.tab === 'radar' || S.tab === 'map') { S.view = S.tab; S.tab = 'home'; }   // 前の版のタブ
 // 2027-01-01 に会場の範囲を測り直した。それより前に付けたブースの場所を、ホールと一緒に動かす
 if (S.fixed !== 1) {
-  const by = { 4: [18, 0], 5: [18, 0], 6: [18, 0], 7: [36, 0], 8: [36, 0], 9: [-450, -193], 10: [-450, -193], 11: [-450, -193], EV: [157, 14] };
+  const by = { 4: [18, 0], 5: [18, 0], 6: [18, 0], 7: [36, 0], 8: [36, 0], 9: [-368, -139.5], 10: [-464, -187.5], 11: [-464, -283.5], EV: [158.5, 6.5] };
   for (const b of S.booths) { const [x, y] = by[b.hall] || [0, 0]; b.x0 += x; b.x1 += x; b.y0 += y; b.y1 += y; }
   S.fixed = 1;
 }
@@ -250,7 +250,7 @@ function render3d(now) {
   $('m3ground').textContent = { map: '写真', photo: '下地なし', '': '地図' }[S.ground];
   if (m3 && m3look !== S.look) { m3.close(); m3 = null; }
   if (!m3) {
-    const me = m3 = new Map3D($('map3d'), S.site, { pick: id => pick(id, false), note: toast, site: s => { S.site = s; save(); log('3Dの会場を実際の地図の建物に合わせました'); } });
+    const me = m3 = new Map3D($('map3d'), { pick: id => pick(id, false), note: toast });
     m3look = S.look; m3.ground(S.ground); $('m3tilt').textContent = '真上'; $('m3msg').hidden = false; $('m3msg').textContent = '地図を準備しています';
     m3.open(S.look).then(() => { if (m3 === me) $('m3msg').hidden = true; }).catch(e => {   // 3Dを描けないスマホでは略図を使う
       if (m3 !== me) return;
@@ -396,7 +396,7 @@ function renderWatch() {
 }
 
 // 見た目
-const SHOW = [['showNearest', '近い人'], ['showHalls', 'ホールの枠'], ['showTicks', '外周の目盛り'], ['showWhere', '現在地'], ['showStatusRow', '電池とBT'], ['showCount', '人数']];
+const SHOW = [['showMap', '下の地図'], ['showNearest', '近い人'], ['showHalls', 'ホールの枠'], ['showTicks', '外周の目盛り'], ['showWhere', '現在地'], ['showStatusRow', '電池とBT'], ['showCount', '人数']];
 function themeKeys() {
   const t = S.theme, o = { ...THEMES[t.preset].keys };
   if (t.color) Object.assign(o, { sweep: t.color });
@@ -722,12 +722,13 @@ async function load() {
 }
 
 // ---------------- 時計とレーダー ----------------
-let drawn = 0;
+let drawn = 0, basemap = null;
+fetch('../data/basemap.json').then(r => r.json()).then(j => { basemap = j; }).catch(() => log('下地の地図を読めませんでした'));
 function frame(t) {
   requestAnimationFrame(frame);
   if (S.tab !== 'home' || S.view !== 'radar' || document.hidden || t - drawn < (still.matches ? 1000 : 45)) return;
   drawn = t;
-  drawRadar($('radar'), { items, venue, here: here(), range: M.RANGES[S.range], theme: { ...DEFAULT_THEME, ...themeKeys() }, now: M.nowSec(), t: still.matches ? 0 : t });
+  drawRadar($('radar'), { items, venue, here: here(), range: M.RANGES[S.range], theme: { ...DEFAULT_THEME, ...themeKeys() }, now: M.nowSec(), t: still.matches ? 0 : t, base: S.trial ? null : basemap });
 }
 requestAnimationFrame(frame);
 setInterval(() => { if (!document.hidden && !$('sheet').open && !$('picker').open && S.tab === 'home' && !placing && !pinch) render(); }, 20000);

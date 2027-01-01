@@ -72,10 +72,12 @@ for (const [x, y] of [[0, 0], [30, -20], [-100, 0], [110, 30], [-90, 100], [15, 
   assert.equal(r.items, 6); assert.equal(r.area || '', T.rectAt(tv, x, y)?.id || '', `${x},${y}`); c++;
 }
 assert.ok(tp.every(i => M.placeOf(i, tv))); assert.ok(T.tiles(geo, -160, -160, 160, 160).length <= 36); ok(`GPSの位置が本体と同じエリアになる（${c}か所）`);
-// 3Dの会場: 実際の地図の建物に位置と向きを合わせる。形が違う建物には合わせない
-const V = await import('../venue3d.js'), want = { lat: V.SITE.lat + .0002, lng: V.SITE.lng - .0001, up: 39 }, bld = (a, f, w, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => V.toLngLat(a + i * w / 2, f + j * h / 2, want));
-const far = (a, b) => Math.hypot(...V.toAF([a.lng, a.lat]).map((v, k) => v - V.toAF([b.lng, b.lat])[k]));
-for (const r of [[bld(0, 0, 516, 130)], [bld(-169, 0, 178, 130), bld(0, 0, 160, 130), bld(169, 0, 178, 130), bld(-61, 122, 90, 90)]]) { const g = V.fitHalls(r); assert.ok(g && Math.abs(g.up - 39) < .5 && far(g, want) < 3, JSON.stringify(g)); }
-assert.equal(V.fitHalls([bld(0, 0, 300, 130)]), null); assert.equal(V.fitHalls([]), null);
-const ven = JSON.parse(readFileSync(new URL('../../data/venue.json', import.meta.url))); for (const a of ven.areas.filter(a => a.kind === 'hall')) assert.ok(V.ring(a).flat().every(Number.isFinite)); ok('3Dの会場を実際の建物に合わせ、形が違えば合わせない');
+// 会場の範囲・下地の地図・3Dが、同じ場所と向きを指しているか。ホール1〜8は実際の建物の中に収まるか
+const V = await import('../venue3d.js'), read = f => JSON.parse(readFileSync(new URL('../../data/' + f, import.meta.url))), ven = read('venue.json'), bm = read('basemap.json');
+assert.deepEqual([bm.northDeg, bm.geo], [ven.northDeg, ven.geo]); assert.equal(V.SITE.up, ven.northDeg); const org = V.toAF([ven.geo.lng0, ven.geo.lat0]); assert.ok(Math.hypot(org[0] + 258, org[1] - 56.25) < 1, String(org));
+const size = p => { let s = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; s += p[i] * p[j + 1] - p[i + 1] * p[j]; } return Math.abs(s / 2); };
+const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > y !== p[j + 1] > y && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
+const big = bm.layers.building.filter(p => size(p) > 9000);
+for (const a of ven.areas.filter(a => a.kind === 'hall' && a.id !== 'EV')) for (const [x, y] of [[a.x0 + 3, a.y0 + 3], [a.x1 - 3, a.y0 + 3], [a.x0 + 3, a.y1 - 3], [a.x1 - 3, a.y1 - 3]]) assert.ok(big.some(p => inside(p, x, y)), `ホール${a.id} (${x},${y})`);
+assert.ok(V.baseToGeo(bm).features.every(f => f.geometry.coordinates.flat(3).every(Number.isFinite))); ok('ホール1〜11が、実際の地図の建物の中に収まる');
 p.stdin.end(); console.log('全部通りました');

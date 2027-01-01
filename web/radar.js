@@ -1,11 +1,11 @@
 // StopWatchのレーダー画面をスマホでも描く。配置と記号は firmware/src/ui.cpp、色は theme.h・theme.cpp にそろえる。
 import * as M from './model.js';
 
-export const DEFAULT_THEME = { bgCenter: '#001a09', bgEdge: '#000a03', grid: '#005f1e', gridDim: '#003712', north: '#82ff96', ringLabel: '#3cbe5a', sweep: '#28ff5a', sweepLine: '#aaffbe', sweepSec: 4, sweepTrail: 60, sweepGlow: .4, hallEdge: '#009646', hallHere: '#00783c', hallLabel: '#289650', hallLabelHere: '#5adc82', fav: ['#969696', '#4696ff', '#ff6ebe', '#ff2d2d'], seenMark: '#5aff78', arrow: '#8cffa0', where: '#aac8aa', blipR: 10, sizeClock: 24, sizeName: 24, sizeLine: 20, sizeSmall: 16 };
+export const DEFAULT_THEME = { bgCenter: '#001a09', bgEdge: '#000a03', grid: '#005f1e', gridDim: '#003712', north: '#82ff96', ringLabel: '#3cbe5a', sweep: '#28ff5a', sweepLine: '#aaffbe', sweepSec: 4, sweepTrail: 60, sweepGlow: .4, hallEdge: '#28dc82', hallHere: '#00783c', hallLabel: '#46be78', hallLabelHere: '#5adc82', fav: ['#969696', '#4696ff', '#ff6ebe', '#ff2d2d'], seenMark: '#5aff78', arrow: '#8cffa0', where: '#aac8aa', blipR: 10, sizeClock: 28, mapBuilding: '#00160f', mapBuildingEdge: '#003422', mapRoad: '#002a1c', mapRoadMajor: '#00422c', mapPath: '#002016', mapRail: '#465f52', mapWater: '#00122a', mapPark: '#001c0c', mapParking: '#001610', sizeName: 24, sizeLine: 20, sizeSmall: 16 };
 export const THEMES = [
   { name: '緑', keys: {} },
-  { name: '琥珀', keys: { grid: '#5a3c00', gridDim: '#332200', bgCenter: '#1e1400', bgEdge: '#080500', north: '#ffc864', ringLabel: '#d09030', ringLabelBg: '#1a1000', sweep: '#ffa020', sweepLine: '#ffe0a0', hallEdge: '#a06a10', hallHere: '#805008', hallLabel: '#a07028', hallLabelHere: '#ffc060', title: '#ffc864', arrow: '#ffd080', meRing: '#ffe0b0', seenMark: '#ffd060', batOk: '#e0c090', where: '#d0b890', popupEdge: '#ffb040', popupBg: '#201400' } },
-  { name: '青', keys: { grid: '#004a78', gridDim: '#002a46', bgCenter: '#001428', bgEdge: '#00050c', north: '#80d8ff', ringLabel: '#40a8e0', ringLabelBg: '#000e1c', sweep: '#20a0ff', sweepLine: '#b0e4ff', hallEdge: '#1070b0', hallHere: '#0a5890', hallLabel: '#3088c0', hallLabelHere: '#80d0ff', title: '#80d8ff', arrow: '#a0e0ff', meRing: '#c0e8ff', seenMark: '#60e0ff', batOk: '#a0c8e0', where: '#a0c0d8', popupEdge: '#40b0ff', popupBg: '#00142a' } },
+  { name: '琥珀', keys: { grid: '#5a3c00', gridDim: '#332200', bgCenter: '#1e1400', bgEdge: '#080500', north: '#ffc864', ringLabel: '#d09030', ringLabelBg: '#1a1000', sweep: '#ffa020', sweepLine: '#ffe0a0', hallEdge: '#a06a10', hallHere: '#805008', hallLabel: '#a07028', hallLabelHere: '#ffc060', title: '#ffc864', arrow: '#ffd080', meRing: '#ffe0b0', seenMark: '#ffd060', batOk: '#e0c090', where: '#d0b890', popupEdge: '#ffb040', popupBg: '#201400', mapBuilding: '#221600', mapBuildingEdge: '#5a3c00', mapRoad: '#462e00', mapRoadMajor: '#6e4800', mapPath: '#372400', mapRail: '#645540', mapWater: '#000e1e', mapPark: '#161400', mapParking: '#1a1200' } },
+  { name: '青', keys: { grid: '#004a78', gridDim: '#002a46', bgCenter: '#001428', bgEdge: '#00050c', north: '#80d8ff', ringLabel: '#40a8e0', ringLabelBg: '#000e1c', sweep: '#20a0ff', sweepLine: '#b0e4ff', hallEdge: '#1070b0', hallHere: '#0a5890', hallLabel: '#3088c0', hallLabelHere: '#80d0ff', title: '#80d8ff', arrow: '#a0e0ff', meRing: '#c0e8ff', seenMark: '#60e0ff', batOk: '#a0c8e0', where: '#a0c0d8', popupEdge: '#40b0ff', popupBg: '#00142a', mapBuilding: '#001628', mapBuildingEdge: '#14466e', mapRoad: '#0a3255', mapRoadMajor: '#1e5082', mapPath: '#0a2841', mapRail: '#505a6e', mapWater: '#000c32', mapPark: '#001a1e', mapParking: '#00121e' } },
   { name: '見やすさ', keys: { grid: '#00a040', gridDim: '#005020', sweepGlow: .3, hallEdge: '#00c060', hallLabel: '#40d080', blipR: 13, sizeClock: 32, sizeName: 30, sizeLine: 24, showTicks: false, showNearest: false, showCount: false, textSub: '#ffffff', where: '#ffffff' } },
 ];
 
@@ -37,7 +37,31 @@ function mark(g, x, y, shape, color, r, ms, checked, th) {
   g.restore();
 }
 
-export function drawRadar(canvas, { items, venue, here, range, theme: th, now, t }) {
+// 下地の地図（data/basemap.json）。位置か範囲が変わったときだけ描き、あとは写す
+let under = null, underKey = '';
+function ground(base, here, range, north, th, px) {
+  const key = [here.x | 0, here.y | 0, range, north, th.mapRoad, px].join();
+  if (key === underKey) return under;
+  under ||= document.createElement('canvas'); under.width = under.height = px; underKey = key;
+  const g = under.getContext('2d'), k = 196 / range, far = range * 1.05; g.setTransform(px / 468, 0, 0, px / 468, 0, 0);
+  g.beginPath(); g.arc(234, 234, 196, 0, 7); g.clip(); g.translate(234, 234); g.rotate(north * Math.PI / 180); g.scale(k, k); g.translate(-here.x, -here.y);
+  const draw = (name, fill, line, w) => {
+    g.beginPath();
+    for (const p of base.layers[name] || []) {
+      let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
+      if (a > here.x + far || c < here.x - far || b > here.y + far || d < here.y - far) continue;
+      for (let i = 0; i < p.length; i += 2) i ? g.lineTo(p[i], p[i + 1]) : g.moveTo(p[0], p[1]);
+    }
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    if (line) { g.strokeStyle = line; g.lineWidth = w / k; g.stroke(); }
+  };
+  draw('park', th.mapPark); draw('parking', th.mapParking); draw('water', null, th.mapWater, 3); draw('building', th.mapBuilding, th.mapBuildingEdge, 1);
+  if (k >= .5) draw('path', null, th.mapPath, .8);
+  draw('road', null, th.mapRoad, Math.min(3, Math.max(.8, k * 6))); draw('road_major', null, th.mapRoadMajor, Math.min(5, Math.max(1.2, k * 12))); draw('rail', null, th.mapRail, 1);
+  return under;
+}
+
+export function drawRadar(canvas, { items, venue, here, range, theme: th, now, t, base }) {
   const g = canvas.getContext('2d'), C = 234, R = 196, OUT = 226;
   g.setTransform(canvas.width / 468, 0, 0, canvas.height / 468, 0, 0);
   g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, 468, 468);
@@ -45,6 +69,7 @@ export function drawRadar(canvas, { items, venue, here, range, theme: th, now, t
   const bg = g.createRadialGradient(C, C, 0, C, C, OUT); bg.addColorStop(0, th.bgCenter); bg.addColorStop(1, th.bgEdge);
   g.fillStyle = bg; g.fillRect(0, 0, 468, 468);
   const text = (s, x, y, size, color, align = 'center', bold = '') => { g.font = `${bold} ${size}px system-ui,"Noto Sans JP",sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(s, x, y); };
+  if (base && here && th.showMap !== false) g.drawImage(ground(base, here, range, venue.northDeg || 0, th, canvas.width), 0, 0, 468, 468);
   g.lineWidth = 1; g.strokeStyle = th.gridDim;
   for (const k of [.25, .5, .75]) { g.beginPath(); g.arc(C, C, R * k, 0, 7); g.stroke(); }
   g.beginPath(); g.moveTo(C, 8); g.lineTo(C, 460); g.moveTo(8, C); g.lineTo(460, C); g.stroke();
