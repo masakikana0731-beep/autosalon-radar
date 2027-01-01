@@ -1,0 +1,8 @@
+{
+  "description": "東京オートサロン2027でコンパニオンの出演ブース、登場時間、イベント時間を管理する当日用アプリ。",
+  "entry": "client/dist/index.html",
+  "name": "【車】オートサロン当日ナビ",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "che-otosaron2027-konpanionguan-li"
+}
