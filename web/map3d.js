@@ -61,7 +61,7 @@ function baseLayers(dark) {
 }
 
 export class Map3D {
-  #m = null; #marks = new Map(); #sig = ''; #ground = ''; #data = null; #flat = false; #dead = false;
+  #m = null; #marks = new Map(); #sig = ''; #pins = new Map(); #pinList = []; #ground = ''; #data = null; #flat = false; #dead = false;
   // on: { pick(ホールID), note(お知らせ) }
   constructor(box, on) { this.box = box; this.on = on; }
   get flat() { return this.#flat; }
@@ -77,7 +77,7 @@ export class Map3D {
           { id: 'halls', type: 'fill-extrusion', source: 'halls', paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': .93 } },
           { id: 'booths', type: 'fill-extrusion', source: 'booths', paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-height': ['get', 'h'] } }] },
     });
-    const m = this.#m; this.dark = look === 'radar';
+    const m = this.#m; this.dark = look === 'd';
     m.addControl(new gl.AttributionControl({ compact: false }), 'bottom-left');
     const geo = new gl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, fitBoundsOptions: { maxZoom: 17 } });
     geo.on('error', e => this.on.note(e.code === 1 ? '位置情報が許可されていません。Chromeのサイトの設定で許可してください' : '現在地が分かりません。空の見える所で試してください'));
@@ -88,7 +88,7 @@ export class Map3D {
     m.on('sourcedata', e => { if (e.sourceId === 'osm' && e.tile && e.isSourceLoaded) this.#base(false); });
     await new Promise(r => m.once('style.load', r)); if (this.#dead) return;
     this.ready = true; const g = this.#ground; this.#ground = ''; this.ground(g);
-    if (this.#data) { const d = this.#data; this.#sig = ''; this.update(d); }
+    if (this.#data) { const d = this.#data; this.#sig = ''; this.update(d); this.pins(this.#pinList); }
     this.all(false);
   }
   #told = false; #basemap = null;
@@ -138,15 +138,32 @@ export class Map3D {
       k.mk.setLngLat(toLngLat(...place((h.r.x0 + h.r.x1) / 2 + (h.id === '10' ? 45 : 0),   /* 斜めに見ると9・11の札と重なるので横へずらす */ (h.r.y0 + h.r.y1) / 2)));
       for (const [c, v] of [['m3', true], ['here', h.here], ['sel', h.sel]]) k.el.classList.toggle(c, v);
       k.el.setAttribute('aria-label', `${h.name}、まだ見てないお気に入り${h.count}人`);
-      k.el.innerHTML = `<b class="num ${h.label.length > 2 ? 'word' : ''}">${esc(h.label)}${h.count ? `<i style="background:var(--f${h.top})">${h.count}</i>` : ''}</b>` + (h.names.length ? `<span>${h.names.map(n => `<em style="--c:var(--f${n.lv})">${esc(n.t)}</em>`).join('')}${h.count > h.names.length ? `<small>ほか${h.count - h.names.length}人</small>` : ''}</span>` : '');
+      k.el.innerHTML = `<b class="num ${h.label.length > 2 ? 'word' : ''}">${esc(h.label)}${h.count ? `<i style="background:var(--f${h.top})">${h.count}</i>` : ''}</b>`;
     }
     this.#lift();
   }
+  // ブースごとのビーコン（元版のマップと同じ人の集まり）。近づくと屋根の上に出る
+  // l: [{key, x, y, hall, lv, svg, name, label, sel}]  x・y は venue.json の座標
+  pins(l) {
+    this.#pinList = l; if (!this.ready || l === this.#pinsDone) return; this.#pinsDone = l;
+    const left = new Set(this.#pins.keys());
+    for (const p of l) {
+      left.delete(p.key); let k = this.#pins.get(p.key);
+      if (!k) { const el = document.createElement('button'); el.onclick = e => { e.stopPropagation(); this.on.pin(p.key); }; k = { el, mk: new maplibregl.Marker({ element: el }).setLngLat([0, 0]).addTo(this.#m) }; this.#pins.set(p.key, k); }
+      const sig = JSON.stringify(p); if (sig === k.sig) continue; k.sig = sig;
+      k.h = heightOf(p.hall); k.mk.setLngLat(toLngLat(...place(p.x, p.y)));
+      k.el.classList.add('m3pin'); k.el.classList.toggle('sel', !!p.sel); k.el.dataset.lv = p.lv; k.el.setAttribute('aria-label', p.label);
+      k.el.innerHTML = p.svg + `<em>${esc(p.name)}</em>`;
+    }
+    for (const key of left) { this.#pins.get(key).mk.remove(); this.#pins.delete(key); }
+    this.#lift();
+  }
+  #pinsDone = null;
   // 札を屋根の高さまで持ち上げる
   #lift() {
     const m = this.#m, mpp = 78271.517 * Math.cos(SITE.lat * Math.PI / 180) / 2 ** m.getZoom(), up = Math.sin(m.getPitch() * Math.PI / 180) / mpp;
-    for (const k of this.#marks.values()) k.mk.setOffset([0, -k.h * up]);
-    this.box.classList.toggle('near', m.getZoom() >= 16.7); this.box.classList.toggle('far', m.getZoom() < 15.7);
+    for (const k of [...this.#marks.values(), ...(m.getZoom() >= 16.5 ? this.#pins.values() : [])]) k.mk.setOffset([0, -k.h * up]);
+    this.box.classList.toggle('near', m.getZoom() >= 16.7); this.box.classList.toggle('close', m.getZoom() >= 18); this.box.classList.toggle('far', m.getZoom() < 15.7);
   }
   #go(o, smooth) { if (this.ready) this.#m[smooth ? 'easeTo' : 'jumpTo']({ duration: 700, ...o }); }
   all(smooth = true) {

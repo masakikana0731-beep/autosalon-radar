@@ -1,29 +1,26 @@
 <!DOCTYPE html>
-<html lang="ja" data-look="radar">
+<html lang="ja" data-theme="a">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>オートサロンレーダー</title>
+<title>推しレーダー</title>
 <meta name="description" content="東京オートサロンの出演情報とお気に入りを、M5Stack StopWatchのレーダーへ送るスマホツール。">
-<meta name="theme-color" content="#17191d">
+<meta name="theme-color" content="#f6efe3">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("autosalon2027-color-theme")||"a"}catch{}</script>
 </head>
 <body>
-<header>
-  <button id="where" class="where"><i id="wherePlate" class="num">?</i><span><small id="whereLabel">現在地</small><b id="whereName">選んでください</b></span></button>
-  <button id="pill" class="pill" data-s="idle"><i></i><span id="pillText">StopWatch 未接続</span></button>
-</header>
-<div id="bar" class="bar" hidden><i></i></div>
+<div id="root"></div>
 
-<main>
+<!-- 地図・レーダー・StopWatchの部品。画面の土台（ui.js）が、使うときに中へ移して出す -->
+<div id="park" hidden>
+  <div id="t-home" class="sw">
   <div id="trialBar" class="notice" hidden><span>お試し中（架空の人と仮の地図）</span><button class="btn" id="trialEnd">終わる</button></div>
-  <section id="t-home">
     <div id="placing" class="notice" hidden><span></span><button class="btn" id="placeCancel">やめる</button></div>
     <div class="stage">
-      <div class="view" id="view" role="group" aria-label="3D地図・略図・レーダーの切り替え"><button data-v="real">3D地図</button><button data-v="map">略図</button><button data-v="radar">レーダー</button></div>
       <div id="v-real">
         <div id="map3d" aria-label="実際の地図の上に立てた3Dの会場。1本の指で動かし、2本の指で拡大・回転・傾きを変えられます"></div>
         <p id="m3msg" hidden></p>
@@ -49,28 +46,9 @@
       <label class="line">実際の地図<select id="tiles"><option value="">敷かない</option><option value="1">下に敷く</option></select></label>
       <p class="quiet">実際の地図を敷くと、今いるあたりの地図をOpenStreetMapから読み込みます（電波が要ります。およその場所が相手に伝わります）。GPSを動かしている間は、画面を消さないでください。画面が消えるとGPSも止まります。</p>
     </div>
-    <div class="headline"><h2 id="homeTitle">次の出番</h2><button id="hereBtn" class="btn main" hidden>ここにいる</button></div>
-    <div class="chips" id="planDay" role="group" aria-label="出番順か、日ごとの回る順か" hidden></div>
-    <ol id="next" class="rows"></ol>
-  </section>
+  </div>
 
-  <section id="t-list" hidden>
-    <div class="find">
-      <input id="q" type="search" placeholder="名前やブース番号" aria-label="さがす" autocomplete="off">
-      <button id="pickMode" class="btn">お気に入り選び</button>
-    </div>
-    <div class="chips" id="favChips" role="group" aria-label="お気に入りで絞る"></div>
-    <div class="selects">
-      <label>ホール<select id="fHall"></select></label>
-      <label>日にち<select id="fDay"></select></label>
-      <label>並び順<select id="fSort"><option value="fav">好きな順</option><option value="turn">出番順</option><option value="name">名前順</option><option value="hall">場所順</option></select></label>
-    </div>
-    <p id="count" class="quiet"></p>
-    <ol id="list" class="rows"></ol>
-    <button id="add" class="btn wide">出演をひとつ足す</button>
-  </section>
-
-  <section id="t-watch" hidden>
+  <div id="t-watch" class="sw">
     <div class="lead">
       <h2 id="wTitle">StopWatchとつなぐ</h2>
       <p id="wText"></p>
@@ -114,26 +92,22 @@
       <p class="quiet">地図は目安です。黄色などで塗られたホールが現在地、略図の点線のホール9〜11とイベントホールは仮の位置です。3D地図では、会場の位置と向きはOpenStreetMapの建物に合わせました。色の薄いホール9〜11は番号の順が仮です。会場まわり約1.5kmの地図はスマホに入っているので、電波がなくても出ます。細かい地図と航空写真は、電波のあるときに読み込みます。丸い照準のボタンは、実際の現在地（GPS）を青い点で出します。建物の中ではずれます。</p>
     </div></details>
     <details class="fold" id="dataFold"><summary>データとこのアプリ</summary><div>
-      <label class="line">アプリの色<select id="look"><option value="radar">夜（濃い灰色）</option><option value="day">昼（白）</option><option value="pink">生成りとピンク</option></select></label>
       <p id="dataNote" class="quiet"></p>
       <p id="offNote"></p>
       <input id="file" type="file" accept=".json,application/json" hidden>
       <div class="two"><button id="import" class="btn">ファイルを取り込む</button><button id="export" class="btn">書き出す</button></div>
       <button id="exportVenue" class="btn wide">付けたブースの場所を書き出す</button>
+      <button id="unhide" class="btn wide" hidden></button>
       <details><summary>通信の記録</summary><pre id="log"></pre></details>
     </div></details>
-  </section>
-</main>
+  </div>
+</div>
 
-<nav id="tabs">
-  <button data-t="home"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM9 4v16M15 4v16M3 12h6M15 14h6"/></svg>会場</button>
-  <button data-t="list"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg>さがす</button>
-  <button data-t="watch"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M9 6.5 9.6 2h4.8l.6 4.5M9 17.5l.6 4.5h4.8l.6-4.5M12 9v3l2 1"/></svg>StopWatch</button>
-</nav>
-
+<div class="sw">
+<div id="bar" class="bar" hidden><i></i></div>
 <dialog id="sheet"><div id="sheetBody"></div></dialog>
-<dialog id="picker" class="full"><div id="pickBody"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js"></script>
+</div>
+<script type="module" src="ui.js"></script>
 </body>
 </html>

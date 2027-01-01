@@ -1,0 +1,240 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --font-sans: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP",
+    system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+    monospace;
+
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+}
+
+/* カラーパターン4種（アプリ内のスウォッチで切り替え、選択は保存される）。
+   A 生成り×くすみピンク（既定）/ B 白×ミント×ベビーブルー /
+   C ラベンダー×クリーム / D 黒×ピンクのレース風。
+   どれも彩度を落として「うるさくない」方向に寄せている。 */
+:root,
+:root[data-theme="a"] {
+  color-scheme: light;
+  --bg: #f6efe3;
+  --surface: #fffaf1;
+  --surface2: #f1e4d3;
+  --text: #4a3428;
+  --dim: #7d6353;
+  --border: #e4d2bf;
+  --accent: #b85c72;
+  --accent-soft: #f6dde2;
+  --accent-text: #9c4358;
+  --on-accent: #ffffff;
+  --pink: #c25e7c;
+  --amber: #96650a;
+  --amber-bg: #fbeecd;
+  --amber-border: #e0bc6e;
+  --ok: #3f7a58;
+  --ok-bg: #e2f0e4;
+  --gold: #a97b12;
+  --dot: rgba(184, 92, 114, 0.07);
+  --radius: 18px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+:root[data-theme="b"] {
+  color-scheme: light;
+  --bg: #eef6f5;
+  --surface: #ffffff;
+  --surface2: #e2efec;
+  --text: #23404a;
+  --dim: #52707c;
+  --border: #c9ded8;
+  --accent: #1f8a76;
+  --accent-soft: #d8efe9;
+  --accent-text: #146857;
+  --on-accent: #ffffff;
+  --pink: #d65d8f;
+  --amber: #96650a;
+  --amber-bg: #fdf0d3;
+  --amber-border: #e3b341;
+  --ok: #1c7a54;
+  --ok-bg: #dcf2e6;
+  --gold: #b8860b;
+  --dot: rgba(63, 160, 190, 0.08);
+}
+
+:root[data-theme="c"] {
+  color-scheme: light;
+  --bg: #f3eef9;
+  --surface: #fffcf4;
+  --surface2: #e9e0f5;
+  --text: #40355c;
+  --dim: #6f6391;
+  --border: #dbceef;
+  --accent: #7c5cbf;
+  --accent-soft: #e6dcf7;
+  --accent-text: #5f3fa3;
+  --on-accent: #ffffff;
+  --pink: #b565a7;
+  --amber: #96650a;
+  --amber-bg: #fdf0d3;
+  --amber-border: #e3b341;
+  --ok: #3f7a58;
+  --ok-bg: #e2f0e4;
+  --gold: #a97b12;
+  --dot: rgba(124, 92, 191, 0.07);
+}
+
+:root[data-theme="d"] {
+  color-scheme: dark;
+  --bg: #171218;
+  --surface: #251c28;
+  --surface2: #312638;
+  --text: #f7eef3;
+  --dim: #c9aec0;
+  --border: #4a3850;
+  --accent: #d94f8a;
+  --accent-soft: #40263a;
+  --accent-text: #ff9ec4;
+  --on-accent: #ffffff;
+  --pink: #ff7eb0;
+  --amber: #ffb020;
+  --amber-bg: #3a2c10;
+  --amber-border: #8a6408;
+  --ok: #7be0ae;
+  --ok-bg: #14301f;
+  --gold: #ffcf5c;
+  --dot: rgba(255, 126, 176, 0.09);
+}
+
+/* お気に入り選択モード: next card settles in after the previous flies out. */
+@keyframes pick-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.pick-card-in {
+  animation: pick-card-in 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pick-card-in {
+    animation: none;
+  }
+}
+
+/* タップ時の小さいポップアップ: 画面は動かさず、カードだけそっと出る。 */
+@keyframes tap-popup-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.tap-popup-in {
+  animation: tap-popup-in 140ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tap-popup-in {
+    animation: none;
+  }
+}
+
+/* スケジュール: イベントが近いお気に入りの名前・ブロックが光る。
+   色はお気に入りレベル色（--glow-color）をそのまま使う。 */
+@keyframes fav-name-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--glow-color, var(--accent)),
+      0 0 8px 1px var(--glow-color, var(--accent));
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px var(--glow-color, var(--accent)),
+      0 0 18px 5px var(--glow-color, var(--accent));
+  }
+}
+.fav-glow {
+  animation: fav-name-glow 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fav-glow {
+    animation: none;
+    box-shadow:
+      0 0 0 2px var(--glow-color, var(--accent)),
+      0 0 10px 2px var(--glow-color, var(--accent));
+  }
+}
+
+/* レーダーモード: 掃引ビームが4秒で1周し、ビーコンはビームが通る
+   タイミング（animation-delayを角度から計算）で光ってから残光が消える。 */
+@keyframes radar-sweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.radar-sweep {
+  animation: radar-sweep 4s linear infinite;
+}
+@keyframes radar-blip {
+  0% {
+    filter: brightness(2) drop-shadow(0 0 10px rgba(74, 222, 128, 0.95));
+  }
+  22% {
+    filter: brightness(1.25) drop-shadow(0 0 4px rgba(74, 222, 128, 0.5));
+  }
+  60%,
+  100% {
+    filter: brightness(0.92);
+  }
+}
+.radar-blip {
+  animation: radar-blip 4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .radar-sweep,
+  .radar-blip {
+    animation: none;
+  }
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--bg);
+    /* ごく薄い水玉。Dではレースのドットに見える程度に控えめに。 */
+    background-image: radial-gradient(var(--dot) 1.6px, transparent 1.7px);
+    background-size: 22px 22px;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}

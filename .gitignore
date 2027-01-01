@@ -9,3 +9,4 @@ firmware/tools/preview/out/
 backup/
 *.bin
 web/test/watch
+web/node_modules/

@@ -147,6 +147,7 @@ export function applyMine(data, my) {
     if (m.edit) { Object.assign(it, m.edit); it.mine = true; }
     if (m.fav !== undefined) it.favoriteLevel = m.fav;
     if (m.seen !== undefined) it.seen = m.seen;
+    if (m.hide) it.hide = true;   // このスマホで消した人
     it.key = id;
     return it;
   });

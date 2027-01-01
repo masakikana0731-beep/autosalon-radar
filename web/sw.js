@@ -1,7 +1,7 @@
 // 会場は電波が当てにならないので、画面もデータもスマホに置いておく。
 // 画面: 保存分をすぐ出し、裏で新しい版を取る（次に開いたとき反映）。データ: まず新しいものを取り、だめなら保存分。
-const CACHE = 'autosalon-radar-9';
-const SHELL = ['./', 'index.html', 'app.css', 'num.woff2', 'app.js', 'model.js', 'ble.js', 'radar.js', 'photo.js', 'trial.js', 'map3d.js', 'venue3d.js', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', '../data/basemap.json'];
+const CACHE = 'autosalon-radar-10';
+const SHELL = ['./', 'index.html', 'ui.css', 'ui.js', 'num.woff2', 'app.js', 'model.js', 'ble.js', 'radar.js', 'photo.js', 'trial.js', 'map3d.js', 'venue3d.js', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', '../data/basemap.json'];
 const DATA = ['../data/appearances.json', '../data/venue.json'];
 const abs = u => new URL(u, self.registration.scope).href;
 
