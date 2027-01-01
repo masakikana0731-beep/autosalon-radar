@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>オートサロン2027 コンパニオン一覧</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#111;color:#eee}
+header{position:sticky;top:0;background:#1c1c22;padding:10px 12px;z-index:1}
+h1{font-size:17px;margin:0 0 8px}
+input,select{font-size:15px;padding:7px;border-radius:8px;border:1px solid #444;background:#222;color:#eee}
+input{width:55%} .meta{color:#aaa;font-size:12px;margin-top:6px}
+main{padding:10px 12px 40px}
+.card{background:#1c1c22;border:1px solid #333;border-radius:12px;padding:10px 12px;margin:8px 0}
+.name{font-weight:700;font-size:16px}.fav3{color:#ff5a5a}.fav2{color:#ffb84d}.fav1{color:#ffe27a}
+.sub{color:#bbb;font-size:13px;margin-top:2px}.note{color:#999;font-size:12px;margin-top:4px}
+a{color:#7ab8ff;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>オートサロン2027 コンパニオン一覧</h1>
+<input id="q" type="search" placeholder="名前・ブースで検索">
+<select id="day"><option value="">全日</option><option>2027-01-15</option><option>2027-01-16</option><option>2027-01-17</option></select>
+<select id="fav"><option value="0">お気に入り全部</option><option value="1">Lv1以上</option><option value="2">Lv2以上</option><option value="3">Lv3 本命</option></select>
+<div class="meta" id="meta">読み込み中…</div>
+</header>
+<main id="list"></main>
+<script>
+// data/appearances.json を読む静的版。スペース版（Muse）の確定UI移植の土台。
+// ローカルで開く場合はリポジトリ直下で `python3 -m http.server` して /web/ を開く。
+let apps = [];
+const $ = id => document.getElementById(id);
+function render(){
+  const q = $('q').value.trim(), day = $('day').value, fav = +$('fav').value;
+  const rows = apps.filter(a =>
+    (!day || a.eventDate === day) && (a.favoriteLevel||0) >= fav &&
+    (!q || ((a.personName||'') + ' ' + (a.boothName||'')).includes(q)));
+  $('meta').textContent = `${rows.length}件 / 全${apps.length}件`;
+  $('list').innerHTML = rows.map(a => `
+    <div class="card">
+      <div class="name fav${a.favoriteLevel||0}">${a.personName || '（名前未発表）'}${a.favoriteLevel ? ' Lv'+a.favoriteLevel : ''}</div>
+      <div class="sub">${a.boothName || ''}${a.boothNumber ? ' No.'+a.boothNumber : ''} ${a.hall || ''}</div>
+      <div class="sub">${a.eventDate || '日付未発表'} ${a.startTime || '時刻未発表'}${a.endTime ? '–'+a.endTime : ''} ${a.eventTitle || ''}</div>
+      ${a.note ? `<div class="note">${a.note}</div>` : ''}
+      ${a.sourceUrl ? `<a href="${a.sourceUrl}" target="_blank" rel="noopener">出典</a>` : ''}
+    </div>`).join('') || '<p>該当なし</p>';
+}
+fetch('../data/appearances.json').then(r => r.json()).then(d => {
+  apps = d.appearances || [];
+  $('meta').textContent = `更新 ${d.updatedAt || ''}`;
+  render();
+}).catch(e => { $('meta').textContent = 'data/appearances.json を読めません: ' + e; });
+['q','day','fav'].forEach(id => $(id).addEventListener('input', render));
+</script>
+</body>
+</html>
