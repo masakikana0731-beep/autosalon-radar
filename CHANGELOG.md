@@ -144,3 +144,13 @@
 - 変更: スマホツールのスレッドが直した `data/venue.json`（claude/phone-tool の 9d7f3b0。northDeg 45、geo 設定、ホール3と4・6と7の間の通路18m、ホール9〜11とイベントホールの新しい位置。後者は tentative のまま）を取り込み、`firmware/src/venue_default.h` を作り直した（FW 0.6.5）。PCプレビューの Makefile を、ヘッダを変えたときも作り直すようにした。
 - 理由: 本体の既定の会場データを実際の方角と配置に合わせるため。PCプレビューで会場の枠とビーコンが45度回って描かれ、差分描画も一致することを確認。実機では未確認。
 
+
+## 2027-01-01
+
+- 担当: あゆみん
+- 変更: ツール一式をリポジトリへ追加。`tools/`（検証 `validate_appearances.py`、書き出し `export_appearances.py`、同期チェック `sync_check.py`、定時ジョブ定義 `tools/cron/` 3件、収集ログ `tools/collect-log.md`、運用説明 `tools/README.md`）と、静的版アプリ `web/index.html`（`data/appearances.json` を読んで一覧・検索・日付/お気に入り絞り込み）。
+- 理由: まさきの指示「データ中身だけじゃなくてツールも全部gitに入れといて」。データだけ同期してツールが手元にしかない状態をなくすため。
+
+- 担当: Claude
+- 変更: main の出演データ118件と `tools/` を、スマホツールの公開元へ取り込んだ。`web/index.html` は、main の簡易版（一覧・検索・絞り込み）ではなく今の画面を残した。
+- 理由: 新しいデータを公開ページに出すため。main の `web/index.html` は元のスマホ版の本体ではなく移植の土台で、その機能は今の画面に含まれているため。
