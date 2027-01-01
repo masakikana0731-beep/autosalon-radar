@@ -1,8 +1,8 @@
 /* 駐車場の路面（濃い灰色）に白い区画、道路標示の黄色。数字は屋外の番号札の字体 */
 @font-face{font-family:Num;src:url(num.woff2) format("woff2");font-weight:700;font-display:block;unicode-range:U+20-7E}
-:root{--bg:#17191d;--panel:#23262c;--panel2:#30343c;--line:#434852;--ink:#f6f5f0;--sub:#b6bac2;--act:#ffd21f;--actInk:#1a1600;--mark:#ffd21f;--plate:#eceae3;--plateInk:#17191d;--ground:#0e1013;--bay:#eceae3;--bayInk:#17191d;--here:#ffd21f;--hereInk:#1a1600;--out:#9aa0aa;--f0:#8d939d;--f1:#6fb0ff;--f2:#ff85c8;--f3:#ff6257;--ok:#6fe08a;--bad:#ff9a85;color-scheme:dark}
-[data-look=day]{--bg:#fff;--panel:#f1f1ed;--panel2:#e1e1db;--line:#b4b5ae;--ink:#17191d;--sub:#545960;--mark:#7a5900;--plate:#17191d;--plateInk:#fff;--ground:#c9cbc5;--bay:#fff;--out:#4c5157;--f0:#6b7078;--f1:#1463c9;--f2:#c2267b;--f3:#cf1717;--ok:#0b7a35;--bad:#b3261e;color-scheme:light}
-[data-look=pink]{--bg:#f7f0e4;--panel:#fffaf0;--panel2:#f0dcd8;--line:#d9b9b5;--ink:#3a2a2c;--sub:#75595c;--act:#a8505f;--actInk:#fff;--mark:#a03f50;--plate:#a8505f;--plateInk:#fff;--ground:#e3c8c3;--bay:#fffaf0;--bayInk:#3a2a2c;--here:#f4b6bd;--hereInk:#3a1018;--out:#6b4a4e;--f0:#877b74;--f1:#2f66ab;--f2:#b83a7d;--f3:#bf2222;--ok:#3d7a4a;--bad:#b3261e;color-scheme:light}
+:root{--bg:#17191d;--panel:#23262c;--panel2:#30343c;--line:#434852;--ink:#f6f5f0;--sub:#b6bac2;--act:#ffd21f;--actInk:#1a1600;--mark:#ffd21f;--plate:#eceae3;--plateInk:#17191d;--temp3:#a9aaa6;--sel3:#fff0a6;--ground:#0e1013;--bay:#eceae3;--bayInk:#17191d;--here:#ffd21f;--hereInk:#1a1600;--out:#9aa0aa;--f0:#8d939d;--f1:#6fb0ff;--f2:#ff85c8;--f3:#ff6257;--ok:#6fe08a;--bad:#ff9a85;color-scheme:dark}
+[data-look=day]{--bg:#fff;--panel:#f1f1ed;--panel2:#e1e1db;--line:#b4b5ae;--ink:#17191d;--sub:#545960;--mark:#7a5900;--plate:#17191d;--plateInk:#fff;--temp3:#dedfd9;--ground:#c9cbc5;--bay:#fff;--out:#4c5157;--f0:#6b7078;--f1:#1463c9;--f2:#c2267b;--f3:#cf1717;--ok:#0b7a35;--bad:#b3261e;color-scheme:light}
+[data-look=pink]{--bg:#f7f0e4;--panel:#fffaf0;--panel2:#f0dcd8;--line:#d9b9b5;--ink:#3a2a2c;--sub:#75595c;--act:#a8505f;--actInk:#fff;--mark:#a03f50;--plate:#a8505f;--plateInk:#fff;--temp3:#ecd9d2;--sel3:#d98a94;--ground:#e3c8c3;--bay:#fffaf0;--bayInk:#3a2a2c;--here:#f4b6bd;--hereInk:#3a1018;--out:#6b4a4e;--f0:#877b74;--f1:#2f66ab;--f2:#b83a7d;--f3:#bf2222;--ok:#3d7a4a;--bad:#b3261e;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -55,6 +55,20 @@ nav [aria-current]{color:var(--mark);font-weight:700}
 #map .dot{fill:#1463c9;stroke:#fff;stroke-width:3}
 #map.real .hall>rect{fill-opacity:.35;stroke:#17191d;stroke-width:1.5}#map.real .zone{fill:#17191d}
 #osm{position:absolute;left:0;bottom:0;margin:0;padding:2px 8px;background:#fffc;color:#222;font-size:13px;z-index:1}#osm a{color:#222}
+#map3d{height:min(58vh,520px);background:var(--ground);font-family:inherit}
+#m3msg{position:absolute;inset:50% 16px auto;text-align:center;margin:0;color:var(--out)}
+.tools.left{right:auto;left:12px;top:72px;bottom:auto}.tools.left button{width:auto;height:44px;padding:0 14px;border-radius:22px;font-size:14px}
+.tools.up{bottom:88px}
+#map3d .maplibregl-ctrl-bottom-right{z-index:2}#map3d .maplibregl-ctrl-group{border-radius:50%;box-shadow:none;margin:0 12px 32px 0;background:var(--bg)}#map3d .maplibregl-ctrl-group button{width:48px;height:48px;border-radius:50%}
+[data-look=radar] #map3d .maplibregl-ctrl-geolocate:not([class*=active],[class*=background],[class*=error]) .maplibregl-ctrl-icon{filter:invert(1)}
+#map3d .maplibregl-ctrl-attrib{font-size:11px;line-height:1.5;background:#fffc;color:#222;padding:0 6px}#map3d .maplibregl-ctrl-attrib a{color:#222}
+.m3{border:0;background:none;padding:0;min-width:32px;display:grid;justify-items:center;gap:3px;--f1:#1463c9;--f2:#c2267b;--f3:#cf1717;color:#17191d}
+.m3 b{position:relative;min-width:30px;height:30px;padding:0 5px;border-radius:7px;background:#fff;display:grid;place-items:center;font-size:22px;box-shadow:0 2px 6px #0008}.m3 .word{font-size:13px}
+.m3.here b{background:var(--here);color:var(--hereInk)}.m3.sel b{outline:3px solid var(--act)}
+.far .m3 b{min-width:22px;height:23px;font-size:17px;border-radius:5px;padding:0 3px}.far .m3 .word{font-size:11px}
+.m3 i{position:absolute;right:-9px;top:-9px;min-width:18px;height:18px;border-radius:9px;color:#fff;font-size:13px;line-height:18px;font-style:normal;padding:0 4px}
+.m3 span{display:none;width:112px;background:#fffffff0;border-radius:6px;padding:3px 6px;text-align:left;font-size:12px;line-height:1.5}.near .m3 span{display:block}
+.m3 em{display:block;font-style:normal;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m3 em::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:4px}
 .dial{background:var(--ground);padding:62px 16px 4px}
 .dial canvas{display:block;width:100%;max-width:min(100%,52vh);margin:auto;border-radius:50%}
 .ranges{display:flex;justify-content:center;gap:4px;padding:8px 0 12px;background:var(--ground);margin:0}

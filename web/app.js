@@ -3,6 +3,7 @@ import { WatchLink, KIND_STANDBY } from './ble.js';
 import { drawRadar, THEMES, DEFAULT_THEME, symbol } from './radar.js';
 import { PhotoCrop } from './photo.js';
 import { Gps, trialVenue, trialPeople, toXY, rectAt, tiles } from './trial.js';
+import { Map3D } from './map3d.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = id => document.getElementById(id);
@@ -13,10 +14,11 @@ const dayName = d => `${+d.slice(5, 7)}/${+d.slice(8)}（${'日月火水木金�
 
 // ---------------- 保存 ----------------
 const KEY = 'autosalon-radar.v1';
-const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {}, range: 2, look: 'radar', send: { who: 'all', day: '' }, theme: { preset: 0, color: '', size: 0, blip: 10, show: {} }, tab: 'home', view: 'map', clock: true, trial: null };
+const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {}, range: 2, look: 'radar', send: { who: 'all', day: '' }, theme: { preset: 0, color: '', size: 0, blip: 10, show: {} }, tab: 'home', view: 'real', ground: 'map', site: null, v3: false, clock: true, trial: null };
 let S = structuredClone(fresh);
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壊れていたら初期値 */ }
 if (S.tab === 'radar' || S.tab === 'map') { S.view = S.tab; S.tab = 'home'; }   // 前の版のタブ
+if (!S.v3) { S.v3 = true; S.view = 'real'; }   // 3D地図が入った版を初めて開いたとき
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch { toast('スマホの保存領域がいっぱいで、変更を保存できませんでした'); }
@@ -111,10 +113,13 @@ function render() {
   for (const b of $('tabs').children) { const on = b.dataset.t === S.tab; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('t-' + b.dataset.t).hidden = !on; }
   ({ home: renderHome, list: renderList, watch: renderWatch })[S.tab](now);
 }
+const viewNow = () => S.view === 'real' && S.trial ? 'map' : S.view;   // お試し中は実際の会場の地図を使わない
 const inHall = id => items.filter(i => M.hallId(i.hall) === id);
 function renderHome(now) {
-  for (const b of $('view').children) { b.setAttribute('aria-pressed', b.dataset.v === S.view); $('v-' + b.dataset.v).hidden = b.dataset.v !== S.view; }
-  if (S.view === 'map') renderMap(now);
+  const v = viewNow();
+  for (const b of $('view').children) { b.hidden = b.dataset.v === 'real' && !!S.trial; b.setAttribute('aria-pressed', b.dataset.v === v); $('v-' + b.dataset.v).hidden = b.dataset.v !== v; }
+  if (v === 'real') render3d(now);
+  else if (v === 'map') renderMap(now);
   else $('ranges').innerHTML = M.RANGES.map((r, i) => `<button data-i="${i}" aria-pressed="${i === S.range}">${r}m</button>`).join('');
   const at = here()?.rect;
   $('rail').innerHTML = venue.areas.filter(a => a.kind === 'hall').map(a => {
@@ -221,6 +226,38 @@ function renderMap(now) {
     + (me?.gps ? `<g pointer-events="none">${trail.length > 1 ? `<polyline class="trail" points="${trail.map(p => px(p.x).toFixed(1) + ',' + py(p.y).toFixed(1)).join(' ')}"/>` : ''}<circle class="acc" cx="${px(me.x)}" cy="${py(me.y)}" r="${Math.min(400, fix.acc) * k}"/></g>` : '')
     + (me && me.rect.kind !== 'hall' ? `<circle class="dot" cx="${px(me.x)}" cy="${py(me.y)}" r="9" pointer-events="none"/>` : '');
 }
+// ---------------- 実際の地図と3Dの会場 ----------------
+let m3 = null, m3look = '', d3 = null;
+function data3d(now) {
+  const me = here(), favs = items.filter(i => i.favoriteLevel > 0 && !i.seen && M.shapeOf(i, now) !== 'ended').sort((a, b) => b.favoriteLevel - a.favoriteLevel || M.byTurn(now)(a, b));
+  return {
+    venue: venueBase,
+    halls: venue.areas.filter(a => a.kind === 'hall').map(a => {
+      const f = favs.filter(i => M.hallId(i.hall) === a.id);
+      return { id: a.id, r: a, name: a.name, label: ZONE[a.id] || a.id, temp: !!a.tentative, here: me?.rect.id === a.id || me?.rect.hall === a.id, sel: sel === a.id, count: f.length, top: f[0]?.favoriteLevel || 0, names: f.slice(0, f.length > 3 ? 2 : 3).map(i => ({ t: M.nameOf(i), lv: i.favoriteLevel })) };
+    }),
+    booths: venue.booths.map(b => ({ hall: b.hall, r: b, color: '--f' + Math.max(0, ...favs.filter(i => M.placeOf(i, venue)?.booth && String(i.boothNumber) === b.id).map(i => i.favoriteLevel)) })),
+  };
+}
+function render3d(now) {
+  if (!venue.areas.length) return;
+  d3 = data3d(now);
+  $('m3ground').textContent = { map: '写真', photo: '下地なし', '': '地図' }[S.ground];
+  if (m3 && m3look !== S.look) { m3.close(); m3 = null; }
+  if (!m3) {
+    const me = m3 = new Map3D($('map3d'), S.site, { pick: id => pick(id, false), note: toast, site: s => { S.site = s; save(); log('3Dの会場を実際の地図の建物に合わせました'); } });
+    m3look = S.look; m3.ground(S.ground); $('m3tilt').textContent = '真上'; $('m3msg').hidden = false; $('m3msg').textContent = '地図を準備しています';
+    m3.open(S.look).then(() => { if (m3 === me) $('m3msg').hidden = true; }).catch(e => {   // 3Dを描けないスマホでは略図を使う
+      if (m3 !== me) return;
+      log('3D地図: ' + e.message); m3.close(); m3 = null; S.view = 'map'; toast('このスマホでは3D地図を出せないので、略図にしました'); render(); centerMap();
+    });
+  }
+  m3.update(d3); m3.resize();
+}
+$('m3tilt').onclick = () => { $('m3tilt').textContent = m3.tilt() ? '斜め' : '真上'; };
+$('m3ground').onclick = () => { S.ground = { map: 'photo', photo: '', '': 'map' }[S.ground]; save(); m3.ground(S.ground); render(); };
+$('m3all').onclick = () => m3.all();
+
 $('legend').innerHTML = [['live', '出演中'], ['soon30', '30分以内'], ['soon60', '1時間以内'], ['later', 'それより先'], ['unknown', '時間未発表']].map(([s, t]) => `<li>${symbol(s, 3)}${t}</li>`).join('') + [1, 2, 3].map(l => `<li>${symbol('soon60', l)}${M.FAV[l]}</li>`).join('');
 
 // ---------------- StopWatch ----------------
@@ -424,7 +461,7 @@ $('look').value = S.look; $('look').onchange = e => { S.look = e.target.value; s
 function go(t) { S.tab = t; if (t !== 'home') placing = null; save(); render(); scrollTo(0, 0); if (t === 'home') centerMap(); }
 function show(v) { S.view = v; save(); render(); centerMap(); }
 $('view').onclick = e => { const b = e.target.closest('button'); if (b) { placing = null; show(b.dataset.v); } };
-function pick(id, move = true) { sel = sel === id ? '' : id; render(); if (sel && move) centerMap(venue.areas.find(a => a.id === sel)); }
+function pick(id, move = true) { sel = sel === id ? '' : id; render(); if (sel && move && viewNow() === 'real') m3?.to(sel, d3); else if (sel && move) centerMap(venue.areas.find(a => a.id === sel)); }
 $('rail').onclick = e => { const b = e.target.closest('button'); if (b) pick(b.dataset.h); };
 $('hereBtn').onclick = () => setHere(sel);
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); };
@@ -479,7 +516,7 @@ function openItem(id) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.l) { mine(it, { fav: +b.dataset.l }); openItem(id); }
     else if (b.dataset.b === 'seen') { $('sheet').close(); seenIt(it); }
-    else if (b.dataset.b === 'map') { $('sheet').close(); sel = M.hallId(it.hall); S.view = 'map'; if (boxW() / K() > 300) scale = 0; go('home'); centerMap(M.placeOf(it, venue)?.booth ? { ...M.placeOf(it, venue) } : venue.areas.find(a => a.id === sel)); }
+    else if (b.dataset.b === 'map') { $('sheet').close(); sel = M.hallId(it.hall); if (S.view === 'radar') S.view = 'real'; if (viewNow() === 'real') { go('home'); m3?.to(sel, d3); return; } if (boxW() / K() > 300) scale = 0; go('home'); centerMap(M.placeOf(it, venue)?.booth ? { ...M.placeOf(it, venue) } : venue.areas.find(a => a.id === sel)); }
     else if (b.dataset.b === 'edit') editItem(it);
     else if (b.dataset.b === 'place') { $('sheet').close(); placing = it; S.view = 'map'; go('home'); centerMap(venue.areas.find(a => a.id === M.hallId(it.hall))); }
   };
@@ -542,7 +579,7 @@ function onFix(p) {
 function startTrial() {
   S.trial = { geo: null, wait: Date.now(), at: M.nowSec(), my: {}, loc: null, tiles: S.trial?.tiles || '' };
   clearTimeout(bestT); fix = sentFix = best = placing = null; gpsErr = ''; plan = sel = ''; scale = 0; follow = true;
-  gps.stop(); gps.start(); S.view = 'map'; go('home');
+  gps.stop(); gps.start(); if (S.view === 'radar') S.view = 'map'; go('home');
 }
 function endTrial() { clearTimeout(bestT); gps.stop(); S.trial = null; fix = sentFix = best = placing = null; trail = []; plan = sel = ''; scale = 0; changed(); centerMap(); toast(S.loc ? '元のデータに戻しました' : '元のデータに戻しました。上の「現在地」を選んでください'); }
 function renderTrial() {
@@ -562,7 +599,7 @@ $('tiles').onchange = e => { S.trial.tiles = e.target.value; save(); render(); }
 
 // 地図
 function centerMap(to) {
-  if (S.view !== 'map') return;
+  if (viewNow() !== 'map') return;
   const h = here(), b = $('mapbox'), all = venue.areas.filter(a => a.kind === 'hall');
   const r = to || (h && { x0: h.x, x1: h.x, y0: h.y, y1: h.y }) || all.find(a => inHall(a.id).some(i => i.favoriteLevel === 3)) || all[0];
   if (!r) return;
@@ -690,7 +727,7 @@ function frame(t) {
 requestAnimationFrame(frame);
 setInterval(() => { if (!document.hidden && !$('sheet').open && !$('picker').open && S.tab === 'home' && !placing && !pinch) render(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); renderPill(); } });
-addEventListener('resize', () => { if (S.tab === 'home' && S.view === 'map') renderMap(M.nowSec()); });
+addEventListener('resize', () => { if (S.tab === 'home') { if (viewNow() === 'map') renderMap(M.nowSec()); else if (viewNow() === 'real') m3?.resize(); } });
 
 if (S.trial?.geo) gps.start(); else S.trial = null;
 load();

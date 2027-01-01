@@ -23,8 +23,14 @@
   <section id="t-home">
     <div id="placing" class="notice" hidden><span></span><button class="btn" id="placeCancel">やめる</button></div>
     <div class="stage">
-      <div class="view" id="view" role="group" aria-label="地図とレーダーの切り替え"><button data-v="map">地図</button><button data-v="radar">レーダー</button></div>
-      <div id="v-map">
+      <div class="view" id="view" role="group" aria-label="3D地図・略図・レーダーの切り替え"><button data-v="real">3D地図</button><button data-v="map">略図</button><button data-v="radar">レーダー</button></div>
+      <div id="v-real">
+        <div id="map3d" aria-label="実際の地図の上に立てた3Dの会場。1本の指で動かし、2本の指で拡大・回転・傾きを変えられます"></div>
+        <p id="m3msg" hidden></p>
+        <div class="tools left"><button id="m3tilt">真上</button><button id="m3ground">写真</button></div>
+        <div class="tools up"><button id="m3all" aria-label="会場全体を見る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+      </div>
+      <div id="v-map" hidden>
         <div class="mapbox" id="mapbox"><svg id="map" role="group" aria-label="会場の略図。2本の指で拡大できます"></svg></div>
         <div class="tools"><button id="zoomAll" aria-label="会場全体を見る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="zoomMe" aria-label="現在地へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
         <p id="osm" hidden>地図 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> の協力者</p>
@@ -104,7 +110,7 @@
     </div></details>
     <details class="fold"><summary>記号と地図の見方</summary><div>
       <ul class="legend" id="legend"></ul>
-      <p class="quiet">地図は目安です。黄色などで塗られたホールが現在地、点線のホール9〜11とイベントホールは仮の位置です。</p>
+      <p class="quiet">地図は目安です。黄色などで塗られたホールが現在地、略図の点線のホール9〜11とイベントホールは仮の位置です。3D地図では、色の薄いホール9〜11とイベントホールの向きと並びが仮です。下の地図と航空写真は電波のあるときに読み込み、一度見た範囲は電波がなくても出ます。丸い照準のボタンは、実際の現在地（GPS）を青い点で出します。建物の中ではずれます。</p>
     </div></details>
     <details class="fold" id="dataFold"><summary>データとこのアプリ</summary><div>
       <label class="line">アプリの色<select id="look"><option value="radar">夜（濃い灰色）</option><option value="day">昼（白）</option><option value="pink">生成りとピンク</option></select></label>

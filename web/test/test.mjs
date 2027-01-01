@@ -72,4 +72,10 @@ for (const [x, y] of [[0, 0], [30, -20], [-100, 0], [110, 30], [-90, 100], [15, 
   assert.equal(r.items, 6); assert.equal(r.area || '', T.rectAt(tv, x, y)?.id || '', `${x},${y}`); c++;
 }
 assert.ok(tp.every(i => M.placeOf(i, tv))); assert.ok(T.tiles(geo, -160, -160, 160, 160).length <= 36); ok(`GPSの位置が本体と同じエリアになる（${c}か所）`);
+// 3Dの会場: 実際の地図の建物に位置と向きを合わせる。形が違う建物には合わせない
+const V = await import('../venue3d.js'), want = { lat: V.SITE.lat + .0002, lng: V.SITE.lng - .0001, up: 39 }, bld = (a, f, w, h) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => V.toLngLat(a + i * w / 2, f + j * h / 2, want));
+const far = (a, b) => Math.hypot(...V.toAF([a.lng, a.lat]).map((v, k) => v - V.toAF([b.lng, b.lat])[k]));
+for (const r of [[bld(0, 0, 516, 130)], [bld(-169, 0, 178, 130), bld(0, 0, 160, 130), bld(169, 0, 178, 130), bld(-61, 122, 90, 90)]]) { const g = V.fitHalls(r); assert.ok(g && Math.abs(g.up - 39) < .5 && far(g, want) < 3, JSON.stringify(g)); }
+assert.equal(V.fitHalls([bld(0, 0, 300, 130)]), null); assert.equal(V.fitHalls([]), null);
+const ven = JSON.parse(readFileSync(new URL('../../data/venue.json', import.meta.url))); for (const a of ven.areas.filter(a => a.kind === 'hall')) assert.ok(V.ring(a.id, a, ven).flat().every(Number.isFinite)); ok('3Dの会場を実際の建物に合わせ、形が違えば合わせない');
 p.stdin.end(); console.log('全部通りました');

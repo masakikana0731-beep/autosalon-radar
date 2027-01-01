@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
 const out = process.argv[2], root = new URL('../../', import.meta.url).pathname;
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json' };
+const gray = await readFile(new URL('../icon-192.png', import.meta.url)), types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json' };
 const srv = createServer(async (q, r) => { let f = decodeURI(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; try { const b = await readFile(root + f); r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'text/plain' }).end(b); } catch { r.writeHead(404).end(); } });
 await new Promise(r => srv.listen(0, r));
 const N = JSON.parse(await readFile(root + 'data/appearances.json')).appearances.length;
@@ -19,7 +19,7 @@ const rl = createInterface({ input: w.stdout })[Symbol.asyncIterator]();
 let chain = Promise.resolve();
 const cmd = s => chain = chain.then(async () => { w.stdin.write(s + '\n'); const o = []; for (;;) { const l = (await rl.next()).value; if (l === '.') return o; o.push(l); } });
 
-const b = await chromium.launch({ executablePath: process.env.CHROME });
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], executablePath: process.env.CHROME });
 const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
 await ctx.exposeFunction('watchCmd', cmd);
 await ctx.addInitScript(() => {
@@ -32,17 +32,24 @@ await ctx.addInitScript(() => {
   Object.assign(dv, { id: 'w1', name: 'AS-Radar-TEST', gatt }); window.dropWatch = () => gatt.disconnect(); window.press = async s => fire(await watchCmd(s));
   Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dv } });
 });
+// 実際の地図の代わりに、手で作った建物と道路のタイル1枚を返す（fixture/tile-14.pbf。本物の地図のデータではない）
+const tile = await readFile(new URL('./fixture/tile-14.pbf', import.meta.url)), cors = { 'access-control-allow-origin': '*' };
+await ctx.route(/tiles\.openfreemap\.org|cyberjapandata/, r => { const u = r.request().url(); return r.fulfill(u.endsWith('/planet') ? { headers: cors, contentType: 'application/json', body: JSON.stringify({ tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/planet/v1/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 }) } : u.endsWith('.jpg') ? { headers: cors, contentType: 'image/png', body: gray } : { headers: cors, body: u.includes('/14/14565/6453') ? tile : '' }); });
 const page = await ctx.newPage(), errs = [];
 page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
 const shot = async (n, full) => { await page.waitForTimeout(250); const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(over <= 0, `${n} 横にはみ出し ${over}`); if (out) await page.screenshot({ path: `${out}/${n}.png`, fullPage: !!full }); };
-const tab = async t => { const v = t === 'map' || t === 'radar'; await page.click(`nav [data-t=${v ? 'home' : t}]`); if (v) await page.click(`#view [data-v=${t}]`); if (t === 'watch') await page.evaluate(() => document.querySelectorAll('.fold').forEach(d => { d.open = true; })); };
+const tab = async t => { const v = t === 'map' || t === 'real' || t === 'radar'; await page.click(`nav [data-t=${v ? 'home' : t}]`); if (v) await page.click(`#view [data-v=${t}]`); if (t === 'watch') await page.evaluate(() => document.querySelectorAll('.fold').forEach(d => { d.open = true; })); };
 const synced = () => page.waitForFunction(() => document.querySelector('#pillText').textContent === 'StopWatch 反映済み', null, { timeout: 15000 });
 const seenOnWatch = async re => { const l = await cmd('S 1800000000'); return l.filter(x => re.test(x)); };
 let n = 0; const ok = s => console.log(`ok ${++n} ${s}`);
 
 await page.goto(url); await page.waitForSelector('#next li');
 await shot('01_first', true);
-await page.click('#where'); await shot('02_where'); await page.click('#sheet [data-h="4"]'); await shot('03_map', true); await page.click('#zoomAll'); await shot('03_all'); await page.click('#zoomMe'); await tab('radar'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3600); await shot('03_radar');
+const site = () => page.evaluate(() => JSON.parse(localStorage['autosalon-radar.v1']).site);
+for (let i = 0; i < 40 && !await site(); i++) await page.waitForTimeout(250);
+const st = await site(); assert.ok(st && Math.abs(st.up - 48) < .5, JSON.stringify(st)); await shot('01_real', true); ok('3Dの会場が、実際の地図の建物の位置と向きに合う');
+await page.click('.m3 >> text="5"'); assert.match(await page.textContent('#homeTitle'), /ホール5/); await page.click('#rail [data-h="5"]'); await page.click('#rail [data-h="3"]'); await page.waitForTimeout(1500); await shot('01_real_near'); await page.click('#rail [data-h="3"]'); await page.click('#m3tilt'); await page.click('#m3ground'); await page.click('#m3all'); await page.waitForTimeout(1500); await shot('01_real_photo'); await page.click('#m3ground'); await page.click('#m3ground'); ok('3D地図の札でホールを選べる・真上と写真に切り替わる');
+await page.click('#where'); await shot('02_where'); await page.click('#sheet [data-h="4"]'); await tab('map'); await shot('03_map', true); await page.click('#zoomAll'); await shot('03_all'); await page.click('#zoomMe'); await tab('radar'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3600); await shot('03_radar');
 ok('現在地を選べる');
 await tab('watch'); await page.click('#connect'); await synced(); await shot('04_watch', true);
 assert.equal((await seenOnWatch(/^I/)).length, N); ok('つなぐだけで全員が本体に入る');
@@ -105,6 +112,7 @@ const offOk = () => page.waitForFunction(() => /できています/.test(documen
 await offOk(); await page.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); }); await page.reload(); await offOk(); ok('保存分を消されても、開き直すと取り直す');
 await page.reload(); await page.waitForSelector('#list li'); await ctx.setOffline(true); srv.closeAllConnections(); srv.close();
 await page.reload(); await page.waitForSelector('#list li[data-id]'); assert.equal(await page.locator('#list li').count(), N); assert.deepEqual(await favs(), f0); ok('電波なしで開き直しても全員とお気に入りが残る');
-await page.setViewportSize({ width: 340, height: 640 }); for (const t of ['radar', 'list', 'map', 'watch']) { await tab(t); await shot('14_small_' + t); } ok('幅340でもはみ出さない');
+await tab('real'); await page.waitForSelector('.m3'); await page.waitForTimeout(1500); assert.equal(await page.locator('.m3').count(), 12); await shot('14_offline_real'); ok('電波なしでも3Dの会場と、一度見た地図が出る');
+await page.setViewportSize({ width: 340, height: 640 }); for (const t of ['real', 'radar', 'list', 'map', 'watch']) { await tab(t); await shot('14_small_' + t); } ok('幅340でもはみ出さない');
 const real = errs.filter(e => !/ERR_|Failed to (load|fetch)/.test(e)); assert.deepEqual(real, []); ok('画面のエラーなし');
 await b.close(); w.stdin.end(); process.exit(0);
