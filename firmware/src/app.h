@@ -46,6 +46,7 @@ extern int trackId;  // 追いかけ中の出演のid（-1 = なし）
 extern std::vector<Blip> blips;
 extern int W, H, CX, CY;
 extern String radarProfile;
+extern uint32_t radarBuildUs, radarBuilds;  // 地図・会場の層を描き直した時間と回数
 extern bool hasCustomTheme;  // スマホから送った見た目が保存されているか  // 描画の重さの内訳（シリアル表示用）
 
 extern const float RANGES[];

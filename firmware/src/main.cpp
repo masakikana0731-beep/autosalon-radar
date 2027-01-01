@@ -22,7 +22,7 @@
 #include "basemap_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.7.0";
+const char* FW_VERSION = "0.7.1";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -593,6 +593,17 @@ static void handleMessage(char* buf, size_t len) {
   replyStatus("ok", summary);
 }
 
+static void wake();
+// 開発・実機確認用（ボタンを押せない遠隔確認のため）。
+// "!wake" 画面を点ける ／ "!range N" 距離の段階を N(0〜4) にして点ける（地図の描き直し時間がログに出る）
+static void serialCommand(const String& cmd) {
+  if (cmd.startsWith("!wake")) { wake(); Serial.println("cmd: wake"); }
+  else if (cmd.startsWith("!range ")) {
+    int r = cmd.substring(7).toInt();
+    if (r >= 0 && r < NRANGES) { settings.rangeIdx = r; wake(); Serial.printf("cmd: range %d\n", r); }
+  } else Serial.println("cmd: unknown");
+}
+
 // USBシリアルからも同じJSONを1行で受け付ける（開発・確実用。BLEと同じ処理に流す）
 static void serialTick() {
   static char* buf = nullptr;
@@ -608,6 +619,7 @@ static void serialTick() {
         Serial.printf("serial json %u bytes\n", (unsigned)n);
         handleMessage(buf, n);
       }
+      else if (n > 0 && buf[0] == '!') serialCommand(String(buf, n));  // 開発用の短い命令
       n = 0;
     } else if (n < CAP) {
       buf[n++] = (char)c;
@@ -881,6 +893,8 @@ void loop() {
   uint32_t t1 = micros();
   canvas.pushSprite(0, 0);
   // 描画にかかった時間をシリアルに出す（実機での重さの確認用）
+  static uint32_t lastBuilds = 0;
+  if (radarBuilds != lastBuilds) { lastBuilds = radarBuilds; Serial.printf("radar layer build=%ums\n", (unsigned)(radarBuildUs / 1000)); }
   static uint32_t sumDraw = 0, sumPush = 0, nFrames = 0;
   sumDraw += t1 - tFrame;
   sumPush += micros() - t1;
