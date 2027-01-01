@@ -281,6 +281,8 @@ static void shadePanel(int x0, int y0, int x1, int y1, int r, float k) {
 static void aaPoly(const float* px, const float* py, int n, C3 c, float alpha = 1) {
   float minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
   for (int i = 0; i < n; i++) { minx = min(minx, px[i]); maxx = max(maxx, px[i]); miny = min(miny, py[i]); maxy = max(maxy, py[i]); }
+  minx = max(minx, 0.0f); miny = max(miny, 0.0f); maxx = min(maxx, (float)(PW - 1)); maxy = min(maxy, (float)(PH - 1));  // 画面の外は数えない
+  if (minx > maxx || miny > maxy) return;
   markDirty(floorf(minx), floorf(miny), ceilf(maxx), ceilf(maxy));
   for (int y = floorf(miny); y <= ceilf(maxy); y++)
     for (int x = floorf(minx); x <= ceilf(maxx); x++) {
@@ -532,7 +534,7 @@ static void beginFrame(M5Canvas& g, bool radar) {
   M5Canvas* layer = plainLayer;
   if (radar) {
     float range = RANGES[settings.rangeIdx];
-    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines());
+    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines()) + "," + String((int)basemapMatchesVenue());
     if (!radarLayer) {
       radarLayer = new M5Canvas();
       radarLayer->setPsram(true);
@@ -743,6 +745,9 @@ static void mapToScreen(float x, float y, float scale, float& sx, float& sy) {
 enum BmLayer : uint8_t { BM_PARK, BM_WATER, BM_PARKING, BM_BUILDING, BM_PATH, BM_ROAD, BM_ROAD_MAJOR, BM_RAIL, BM_N };
 struct BmLine { uint8_t layer; uint32_t off; uint16_t n; int16_t x0, y0, x1, y1; };
 static std::vector<BmLine> bmLines;
+static bool bmHasGeo = false;
+static double bmLat0 = 0, bmLng0 = 0;
+static float bmNorth = 0;
 static int16_t* bmPts = nullptr;
 static uint32_t bmCount = 0;
 
@@ -761,6 +766,18 @@ bool parseBasemap(const char* s, size_t len) {
   const char* e = s + len;
   const char* p = strstr(s, "\"layers\"");
   if (!p) return false;
+  // 地図を作ったときの会場の原点と向き（"layers" より前にある）。会場データと違えば描かない
+  auto numAfter = [&](const char* key, double& out) {
+    const char* k = strstr(s, key);
+    if (!k || k > p) return false;
+    k += strlen(key);
+    while (k < p && (*k == ' ' || *k == ':')) k++;
+    out = strtod(k, nullptr);
+    return true;
+  };
+  double d;
+  bmHasGeo = numAfter("\"lat0\"", bmLat0) && numAfter("\"lng0\"", bmLng0);
+  bmNorth = numAfter("\"northDeg\"", d) ? (float)d : 0;
   // 1回目で点の数を数え、2回目で詰める
   for (int pass = 0; pass < 2; pass++) {
     uint32_t nPts = 0;
@@ -825,8 +842,16 @@ bool parseBasemap(const char* s, size_t len) {
 
 int basemapLines() { return bmLines.size(); }
 
+// 下地の地図が今の会場データと同じ原点・向きで作られているか（約10m・0.5度まで同じとみなす）
+bool basemapMatchesVenue() {
+  if (!bmHasGeo) return true;  // 原点の書いていない地図は会場の座標そのものとして扱う
+  if (!venue.hasGeo) return false;
+  return fabs(venue.lat0 - bmLat0) < 1e-4 && fabs(venue.lng0 - bmLng0) < 1e-4 && fabsf(venue.northDeg - bmNorth) < 0.5f;
+}
+
 static void drawBasemap(float scale) {
   if (!theme.showMap || bmLines.empty() || !loc.valid) return;
+  if (!basemapMatchesVenue()) return;  // 別の場所の会場（GPSの試験用など）では幕張の地図を出さない
   float t = venue.northDeg * DEG_TO_RAD, c = cosf(t), sn = sinf(t);
   float reach = (R_PLOT + 4) / scale;  // 画面の円に入る地図の半径(m)
   static float px[512], py[512];
@@ -901,7 +926,7 @@ static void drawVenue(M5Canvas& g, float range) {
     if (r.kind != "hall") continue;
     float px[4], py[4];
     rectPoly(r, px, py);
-    if (r.id == loc.areaId) aaPoly(px, py, 4, fillHere, 0.28f);  // 今いるホールは薄く塗る
+    if (r.id == loc.areaId) fillPolyFlat(px, py, 4, fillHere, 0.28f);  // 縁は下の線で描くので中は平塗り（近い距離で画面より大きくなっても軽い）  // 今いるホールは薄く塗る
     float a = r.tentative ? 0.45f : 0.8f;                        // 位置が仮置きのホールは薄く
     for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.6f, edge, a);
   }

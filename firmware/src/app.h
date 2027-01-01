@@ -81,3 +81,4 @@ bool setWallpaper(const uint8_t* data, size_t len, String& err);  // 待機画�
 void drawStandby(M5Canvas& g, int64_t now);
 bool parseBasemap(const char* json, size_t len);  // 下に敷く地図（data/basemap.json の形式）
 int basemapLines();
+bool basemapMatchesVenue();
