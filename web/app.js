@@ -40,9 +40,8 @@ function rebuild() {
   venue = { ...venueBase, booths: [...venueBase.booths.filter(b => !S.booths.some(m => m.id === b.id && m.hall === b.hall)), ...S.booths] };
 }
 function mine(it, patch) {
-  const k = it.key || String(it.id);
   // 編集で名前やブース名が変わっても探せるよう、元の名前を覚えておく
-  const my = myData(), cur = my[k] || { name: it.personName, booth: it.boothName };
+  const my = myData(), k = M.keyOf(it, my), cur = my[k] || { name: it.personName, booth: it.boothName, when: M.whenOf(it) };
   my[k] = { ...cur, ...patch };
   changed();
 }
@@ -434,7 +433,8 @@ function editItem(it) {
     $('sheet').close(); toast('保存しました');
   };
   if ($('e-undo')) $('e-undo').onclick = () => {
-    if (own) { S.added = S.added.filter(a => a.id !== it.id); delete S.my[it.key || it.id]; } else delete S.my[it.key || it.id].edit;
+    const k = M.keyOf(it, S.my);
+    if (own) { S.added = S.added.filter(a => a.id !== it.id); delete S.my[k]; } else if (S.my[k]) delete S.my[k].edit;
     $('sheet').close(); changed();
   };
 }
@@ -541,7 +541,7 @@ $('file').onchange = async e => {
     // 自分の設定が先に効くので、ファイル側のお気に入り・見たの方が高ければ引き上げる
     for (const n of j.appearances) {
       const it = items.find(i => (i.personName || '') === (n.personName || '') && i.boothName === n.boothName && (!n.eventDate || i.eventDate === n.eventDate));
-      const m = it && S.my[it.key || it.id]; if (!m) continue;
+      const m = it && S.my[M.keyOf(it, S.my)]; if (!m) continue;
       if (m.fav !== undefined) m.fav = Math.max(m.fav, n.favoriteLevel | 0);
       if (n.seen) m.seen = true;
     }

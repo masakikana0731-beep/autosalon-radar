@@ -11,6 +11,7 @@ const out = process.argv[2], root = new URL('../../', import.meta.url).pathname;
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json' };
 const srv = createServer(async (q, r) => { let f = decodeURI(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; try { const b = await readFile(root + f); r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'text/plain' }).end(b); } catch { r.writeHead(404).end(); } });
 await new Promise(r => srv.listen(0, r));
+const N = JSON.parse(await readFile(root + 'data/appearances.json')).appearances.length;
 const url = `http://localhost:${srv.address().port}/web/`;
 
 const w = spawn(new URL('./watch', import.meta.url).pathname, [root + 'data/venue.json']);
@@ -44,9 +45,9 @@ await shot('01_first');
 await page.click('#where'); await shot('02_where'); await page.click('[data-h="4"]'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3600); await shot('03_radar');
 ok('現在地を選べる');
 await tab('watch'); await page.click('#connect'); await synced(); await shot('04_watch', true);
-assert.equal((await seenOnWatch(/^I/)).length, 81); ok('つなぐだけで81件が本体に入る');
+assert.equal((await seenOnWatch(/^I/)).length, N); ok('つなぐだけで全員が本体に入る');
 await tab('list'); await shot('05_list');
-await page.fill('#q', '808'); const c = await page.locator('#list li').count(); assert.equal(c, 6); await page.fill('#q', '');
+await page.fill('#q', '808'); const c = await page.locator('#list li').count(); assert.equal(c, JSON.parse(await readFile(root + 'data/appearances.json')).appearances.filter(a => JSON.stringify([a.personName, a.boothName, a.boothNumber, a.hall, a.note]).includes('808')).length); await page.fill('#q', '');
 await page.click('#pickMode'); const nm = await page.textContent('#card b'); await shot('06_pick');
 const bx = await page.locator('#card').boundingBox(); await page.mouse.move(200, bx.y + 200); await page.mouse.down(); await page.mouse.move(200, bx.y + 60, { steps: 4 }); await page.mouse.up();
 assert.notEqual(await page.textContent('#card b'), nm); await page.click('#pickBody [data-x]'); await page.waitForTimeout(900); await synced(); ok('お気に入り選び・検索'); await tab('radar'); await page.click('#planDay [data-v="2027-01-16"]'); assert.ok(await page.locator('#next .head').count() >= 2); await shot('06b_plan', true); await page.click('#planDay [data-v=""]'); await tab('list'); ok('日ごとの回る順');
@@ -90,14 +91,14 @@ await ctx.grantPermissions(['geolocation']); await go(0, 0, 60); const t0 = Date
 await go(-70, 0); await page.waitForTimeout(4200); await go(-90, 25); await until(area, '24', '西へ歩く'); await go(-60, 80); await page.waitForTimeout(4200); await go(-60, 100); await until(area, '27', '南へ歩く'); await synced(); assert.match(await page.textContent('#whereName'), /仮エリア27/); await shot('16_trial', true); ok('歩くと本体の現在地も変わる');
 await page.selectOption('#tiles', '1'); await page.waitForTimeout(500); assert.ok(await page.locator('#map image').count() > 0); await shot('17_trial_tiles', true); await tab('radar'); await page.click('#ranges [data-i="3"]'); await page.waitForTimeout(500); await shot('18_trial_radar', true);
 await page.reload(); await page.waitForSelector('#next li'); assert.ok(await page.locator('#trialBar').isVisible()); await tab('watch'); await page.click('#connect'); await synced(); ok('お試し中に開き直しても続きから動く');
-await page.click('#trialEnd'); await page.waitForTimeout(900); await synced(); assert.equal((await seenOnWatch(/^I/)).length, 81); assert.equal(await area(), '1');
-assert.equal(await page.evaluate(() => { const s = JSON.parse(localStorage['autosalon-radar.v1']); return JSON.stringify([s.my, s.loc, s.booths, s.added]); }), real0); await tab('list'); ok('終わると本物の81件・現在地・お気に入りに戻る');
+await page.click('#trialEnd'); await page.waitForTimeout(900); await synced(); assert.equal((await seenOnWatch(/^I/)).length, N); assert.equal(await area(), '1');
+assert.equal(await page.evaluate(() => { const s = JSON.parse(localStorage['autosalon-radar.v1']); return JSON.stringify([s.my, s.loc, s.booths, s.added]); }), real0); await tab('list'); ok('終わると本物の全員・現在地・お気に入りに戻る');
 // 読み直しても残る・オフライン
 const favs = () => page.evaluate(() => JSON.parse(localStorage['autosalon-radar.v1']).my); const f0 = await favs();
 const offOk = () => page.waitForFunction(() => /できています/.test(document.querySelector('#offNote').textContent), null, { timeout: 15000 });
 await offOk(); await page.evaluate(async () => { for (const k of await caches.keys()) await caches.delete(k); }); await page.reload(); await offOk(); ok('保存分を消されても、開き直すと取り直す');
 await page.reload(); await page.waitForSelector('#list li'); await ctx.setOffline(true); srv.closeAllConnections(); srv.close();
-await page.reload(); await page.waitForSelector('#list li[data-id]'); assert.equal(await page.locator('#list li').count(), 81); assert.deepEqual(await favs(), f0); ok('電波なしで開き直しても81件とお気に入りが残る');
+await page.reload(); await page.waitForSelector('#list li[data-id]'); assert.equal(await page.locator('#list li').count(), N); assert.deepEqual(await favs(), f0); ok('電波なしで開き直しても全員とお気に入りが残る');
 await page.setViewportSize({ width: 340, height: 640 }); for (const t of ['radar', 'list', 'map', 'watch']) { await tab(t); await shot('14_small_' + t); } ok('幅340でもはみ出さない');
 const real = errs.filter(e => !/ERR_|Failed to (load|fetch)/.test(e)); assert.deepEqual(real, []); ok('画面のエラーなし');
 await b.close(); w.stdin.end(); process.exit(0);

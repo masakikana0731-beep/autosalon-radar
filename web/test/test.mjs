@@ -56,6 +56,11 @@ const m = M.mergeData(old, { appearances: [{ id: 9, personName: 'A', boothName: 
 assert.equal(m.length, 2); assert.equal(m[0].startTime, '11:00'); assert.equal(m[0].favoriteLevel, 2); assert.equal(m[0].hall, '西ホール1'); assert.notEqual(m[1].id, 1); ok('取り込み: nullで消えない・お気に入りは下がらない・番号が重ならない');
 const mv = M.applyMine({ appearances: [{ id: 7, personName: 'A', boothName: 'X' }, { id: 1, personName: 'C', boothName: 'Z' }] }, { 1: { name: 'A', booth: 'X', fav: 3 } });
 assert.deepEqual(mv.map(i => i.favoriteLevel), [3, 0]); ok('データの番号が振り直されても、お気に入りが別の人に移らない');
+// 全員に別々の設定を付け、番号を逆順に振り直しても、同じ人・同じ回に残るか
+const my = {}; data.appearances.forEach((a, i) => { my[M.keyOf(a, my)] = { name: a.personName, booth: a.boothName, when: M.whenOf(a), fav: i % 4, seen: i % 3 === 0 }; });
+const count = data.appearances.length, moved = M.applyMine({ appearances: data.appearances.map((a, i) => ({ ...a, id: count - i })).reverse() }, my).reverse();
+moved.forEach((a, i) => assert.deepEqual([a.personName, a.favoriteLevel, a.seen], [data.appearances[i].personName, i % 4, i % 3 === 0])); ok(`番号が全部振り直されても、${count}件の設定が同じ人に残る`);
+const nw = M.applyMine({ appearances: [{ id: 1, personName: 'B', boothName: 'Y' }] }, { 1: { name: 'A', booth: 'X', fav: 3 } })[0]; assert.notEqual(M.keyOf(nw, { 1: {} }), '1'); ok('新しい人の設定で、前の人の設定を上書きしない');
 const self = M.mergeData(data, data); assert.deepEqual([self.added, self.updated], [0, 0]); ok('同じデータを取り込んでも増えない');
 const pl = M.planDay([['A', 'ホール1', '11:00', '11:30'], ['B', 'ホール8', '11:35', null], ['C', 'ホール8', '11:50', null], ['D', 'ホール3', null, null], ['E', 'ホール5', null, null], ['F', null, null, null]].map(([personName, hall, startTime, endTime]) => ({ personName, boothName: '', hall, startTime, endTime, eventDate: '2027-01-15', favoriteLevel: 1 })), venue, { x: 270, y: 56 }, '2027-01-15', M.epochJst('2027-01-15', '10:00'));
 assert.match(pl.timed[1].warn, /歩いて/); assert.match(pl.timed[2].warn, /重なります/); assert.deepEqual(pl.route.map(i => i.personName), ['E', 'D']); assert.equal(pl.lost.length, 1); ok('回る順: かぶり・歩く時間の注意と、近い順');

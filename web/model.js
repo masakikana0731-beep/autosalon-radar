@@ -129,20 +129,30 @@ export function mergeData(older, newer) {
   }
   return { data: { ...older, ...newer, appearances: out }, added, updated };
 }
-// my: { [id]: {name, booth, fav?, seen?, edit?} } を重ねた一覧を返す。データの番号が振り直されても名前で探し直す
+// my: { [番号]: {name, booth, when?, fav?, seen?, edit?} } を重ねた一覧を返す。
+// データの番号は振り直されることがあるので、番号だけでは決めず、名前とブース名が同じ人に付ける。
+// 同じ人が何回も出るときは、日時も同じものを先に選ぶ。
+export const whenOf = it => `${it.eventDate || ''} ${it.startTime || ''}`;
 export function applyMine(data, my) {
-  const items = data.appearances.map(a => ({ ...a, favoriteLevel: Math.min(3, Math.max(0, a.favoriteLevel | 0)), seen: !!a.seen, mine: false }));
-  for (const [id, m] of Object.entries(my)) {
-    const match = i => same(i, { personName: m.name, boothName: m.booth });
-    const it = items.find(i => String(i.id) === id && match(i)) || items.find(i => match(i) && !my[i.id]);
-    if (!it) continue;
+  const src = data.appearances, owner = new Map(), left = new Map(Object.entries(my));
+  const rules = [(a, m, id) => String(a.id) === id && (m.when === undefined || m.when === whenOf(a)), (a, m) => m.when === whenOf(a), (a, m, id) => String(a.id) === id, () => true];
+  for (const rule of rules) for (const [id, m] of left) {
+    const a = src.find(a => !owner.has(a) && same(a, { personName: m.name, boothName: m.booth }) && rule(a, m, id));
+    if (a) { owner.set(a, id); left.delete(id); }
+  }
+  return src.map(a => {
+    const it = { ...a, favoriteLevel: Math.min(3, Math.max(0, a.favoriteLevel | 0)), seen: !!a.seen, mine: false }, id = owner.get(a);
+    if (id === undefined) return it;
+    const m = my[id];
     if (m.edit) { Object.assign(it, m.edit); it.mine = true; }
     if (m.fav !== undefined) it.favoriteLevel = m.fav;
     if (m.seen !== undefined) it.seen = m.seen;
     it.key = id;
-  }
-  return items;
+    return it;
+  });
 }
+// この人の設定をしまう場所。番号の所に別の人の設定が残っていたら、そこは使わない
+export const keyOf = (it, my) => it.key || (my[it.id] ? `${it.id}:${it.personName || ''}|${it.boothName}|${whenOf(it)}` : String(it.id));
 
 // ---- StopWatchへ送る中身（docs/ble-protocol.md） ----
 export function watchItems(items, { favOnly = false, day = '' } = {}) {
