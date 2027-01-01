@@ -1,32 +1,36 @@
 {
   "version": 1,
   "unit": "m",
-  "note": "幕張メッセの範囲データ（目安）。座標はメートル、x=右（施設表記の東）、y=下（施設表記の南）。ホール1〜8の寸法は公式の施設案内（各ホール 東西60m×南北112.5m）に合わせたが、ホール同士の並び・ホール9〜11とイベントホールの位置は仮置き。公式フロアマップで確認して直すこと。ブース範囲は未入力（公式マップを見て手で付ける）。",
+  "note": "幕張メッセの範囲データ（目安）。座標はメートル、x=右（施設表記の東）、y=下（施設表記の南）。ホール1〜8の寸法は公式の施設案内、ホール3と4・6と7の間の18mは全長516mからの計算。ホール9〜11とイベントホールの中心は地図サイトの座標から計算し、9〜11の並びと向きは仮置き。ブース範囲は未入力（公式マップを見て手で付ける）。根拠は web/README.md「3D地図の位置の根拠」。",
   "approx": true,
   "sourceUrls": [
     "https://www.m-messe.co.jp/en/organizers/guide/exhibitionhall/guide_exibition1-8.html",
-    "https://www.m-messe.co.jp/en/organizers/guide/exhibitionhall/guide_exibition9-11.html"
+    "https://www.m-messe.co.jp/en/organizers/guide/exhibitionhall/guide_exibition9-11.html",
+    "https://mapcarta.com/W374815914",
+    "https://www.mapion.co.jp/m2/35.64820397,140.03470671,16/poi=0000MAEH_001pa",
+    "https://www.mapion.co.jp/m2/35.64992302,140.03632761,16/poi=0000MAM9_001pa",
+    "https://www.mapion.co.jp/m2/35.64675308,140.03651302,16/poi=0000MM13_001pa"
   ],
-  "northDeg": 0,
-  "northNote": "施設表記の北を画面の上とした。実際の方位とのずれは未確認。",
-  "geo": null,
+  "northDeg": 45,
+  "northNote": "地図の上（施設表記の北）は、真北から東へ約45度。イベントホールと国際会議場の中心座標からの推定で、数度の誤差がありうる。",
+  "geo": {"lat0": 35.649034, "lng0": 140.032649},
   "areas": [
     {"id": "1",  "kind": "hall", "group": "W", "name": "ホール1",  "x0": 0,   "y0": 0,    "x1": 60,  "y1": 112.5},
     {"id": "2",  "kind": "hall", "group": "W", "name": "ホール2",  "x0": 60,  "y0": 0,    "x1": 120, "y1": 112.5},
     {"id": "3",  "kind": "hall", "group": "W", "name": "ホール3",  "x0": 120, "y0": 0,    "x1": 180, "y1": 112.5},
-    {"id": "4",  "kind": "hall", "group": "C", "name": "ホール4",  "x0": 180, "y0": 0,    "x1": 240, "y1": 112.5},
-    {"id": "5",  "kind": "hall", "group": "C", "name": "ホール5",  "x0": 240, "y0": 0,    "x1": 300, "y1": 112.5},
-    {"id": "6",  "kind": "hall", "group": "C", "name": "ホール6",  "x0": 300, "y0": 0,    "x1": 360, "y1": 112.5},
-    {"id": "7",  "kind": "hall", "group": "E", "name": "ホール7",  "x0": 360, "y0": 0,    "x1": 420, "y1": 112.5},
-    {"id": "8",  "kind": "hall", "group": "E", "name": "ホール8",  "x0": 420, "y0": 0,    "x1": 480, "y1": 112.5},
-    {"id": "9",  "kind": "hall", "group": "N", "name": "ホール9",  "x0": 520, "y0": -160, "x1": 616, "y1": -64, "tentative": true},
-    {"id": "10", "kind": "hall", "group": "N", "name": "ホール10", "x0": 616, "y0": -160, "x1": 712, "y1": -112, "tentative": true},
-    {"id": "11", "kind": "hall", "group": "N", "name": "ホール11", "x0": 616, "y0": -112, "x1": 712, "y1": -64, "tentative": true},
-    {"id": "EV", "kind": "hall", "group": "EV", "name": "イベントホール", "x0": 0, "y0": -120, "x1": 80, "y1": -40, "tentative": true},
+    {"id": "4",  "kind": "hall", "group": "C", "name": "ホール4",  "x0": 198, "y0": 0,    "x1": 258, "y1": 112.5},
+    {"id": "5",  "kind": "hall", "group": "C", "name": "ホール5",  "x0": 258, "y0": 0,    "x1": 318, "y1": 112.5},
+    {"id": "6",  "kind": "hall", "group": "C", "name": "ホール6",  "x0": 318, "y0": 0,    "x1": 378, "y1": 112.5},
+    {"id": "7",  "kind": "hall", "group": "E", "name": "ホール7",  "x0": 396, "y0": 0,    "x1": 456, "y1": 112.5},
+    {"id": "8",  "kind": "hall", "group": "E", "name": "ホール8",  "x0": 456, "y0": 0,    "x1": 516, "y1": 112.5},
+    {"id": "9",  "kind": "hall", "group": "N", "name": "ホール9",  "x0": 70, "y0": -353, "x1": 166, "y1": -257, "tentative": true},
+    {"id": "10", "kind": "hall", "group": "N", "name": "ホール10", "x0": 166, "y0": -353, "x1": 262, "y1": -305, "tentative": true},
+    {"id": "11", "kind": "hall", "group": "N", "name": "ホール11", "x0": 166, "y0": -305, "x1": 262, "y1": -257, "tentative": true},
+    {"id": "EV", "kind": "hall", "group": "EV", "name": "イベントホール", "x0": 157, "y0": -106, "x1": 237, "y1": -26, "tentative": true},
     {"id": "W",  "kind": "group", "name": "西ホール", "x0": 0,   "y0": 0,    "x1": 180, "y1": 112.5},
-    {"id": "C",  "kind": "group", "name": "中ホール", "x0": 180, "y0": 0,    "x1": 360, "y1": 112.5},
-    {"id": "E",  "kind": "group", "name": "東ホール", "x0": 360, "y0": 0,    "x1": 480, "y1": 112.5},
-    {"id": "N",  "kind": "group", "name": "北ホール", "x0": 520, "y0": -160, "x1": 712, "y1": -64, "tentative": true}
+    {"id": "C",  "kind": "group", "name": "中ホール", "x0": 198, "y0": 0,    "x1": 378, "y1": 112.5},
+    {"id": "E",  "kind": "group", "name": "東ホール", "x0": 396, "y0": 0,    "x1": 516, "y1": 112.5},
+    {"id": "N",  "kind": "group", "name": "北ホール", "x0": 70, "y0": -353, "x1": 262, "y1": -257, "tentative": true}
   ],
   "booths": []
 }

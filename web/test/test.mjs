@@ -77,5 +77,5 @@ const V = await import('../venue3d.js'), want = { lat: V.SITE.lat + .0002, lng: 
 const far = (a, b) => Math.hypot(...V.toAF([a.lng, a.lat]).map((v, k) => v - V.toAF([b.lng, b.lat])[k]));
 for (const r of [[bld(0, 0, 516, 130)], [bld(-169, 0, 178, 130), bld(0, 0, 160, 130), bld(169, 0, 178, 130), bld(-61, 122, 90, 90)]]) { const g = V.fitHalls(r); assert.ok(g && Math.abs(g.up - 39) < .5 && far(g, want) < 3, JSON.stringify(g)); }
 assert.equal(V.fitHalls([bld(0, 0, 300, 130)]), null); assert.equal(V.fitHalls([]), null);
-const ven = JSON.parse(readFileSync(new URL('../../data/venue.json', import.meta.url))); for (const a of ven.areas.filter(a => a.kind === 'hall')) assert.ok(V.ring(a.id, a, ven).flat().every(Number.isFinite)); ok('3Dの会場を実際の建物に合わせ、形が違えば合わせない');
+const ven = JSON.parse(readFileSync(new URL('../../data/venue.json', import.meta.url))); for (const a of ven.areas.filter(a => a.kind === 'hall')) assert.ok(V.ring(a).flat().every(Number.isFinite)); ok('3Dの会場を実際の建物に合わせ、形が違えば合わせない');
 p.stdin.end(); console.log('全部通りました');

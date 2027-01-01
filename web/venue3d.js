@@ -1,10 +1,9 @@
 // 会場を実際の地球の上に置くための計算。画面には触らない（test.mjs で確かめる）。
 // 会場の座標: a = ホール1→8の向き(m)、f = 国際会議場やイベントホールのある側(m)。原点はホール1〜8の建物の真ん中。
 const M_LAT = 111320, R = Math.PI / 180;
-// 建物の中心（目安）。1〜8: mapcarta W374815914、ほか: 地図マピオン。向き45度は、イベントホールと国際会議場が
+// ホール1〜8の建物の中心（目安、mapcarta W374815914）。向き45度は、イベントホールと国際会議場が
 // 通りに平行に並ぶと考えて2点の中心から出した推定。実際の地図の建物が読めたら fitHalls で合わせ直す。
 export const SITE = { lat: 35.647038, lng: 140.034226, up: 45 };
-const CENTER = { N: [35.649919, 140.036330], EV: [35.648204, 140.034707] };
 const HEIGHT = { 9: 36, 10: 26, 11: 26, EV: 30 };      // 天井の高さ（公式）に屋根の分を少し足した見た目用の値
 export const heightOf = id => HEIGHT[id] || 32;
 
@@ -16,16 +15,11 @@ export function toAF([lng, lat], site = SITE) {
   const u = site.up * R, e = (lng - site.lng) * M_LAT * Math.cos(site.lat * R), n = (lat - site.lat) * M_LAT;
   return [e * Math.cos(u) - n * Math.sin(u), e * Math.sin(u) + n * Math.cos(u)];
 }
-// 略図(venue.json)の点を会場の座標へ。ホール3と4、6と7の間には18mの通路がある（全長516m = 60m×8 + 18m×2）
-export function place(hall, x, y, venue) {
-  if (+hall >= 1 && +hall <= 8) return [x + (+hall > 3 ? 18 : 0) + (+hall > 6 ? 18 : 0) - 258, 56.25 - y];
-  const ev = hall === 'EV', g = venue.areas.find(v => v.id === (ev ? 'EV' : 'N'));
-  const [a, f] = toAF([CENTER[ev ? 'EV' : 'N'][1], CENTER[ev ? 'EV' : 'N'][0]]);
-  return [a + x - (g.x0 + g.x1) / 2, f - y + (g.y0 + g.y1) / 2];
-}
-export function ring(hall, r, venue, site, gap = 0) {
+// venue.json の点を会場の座標へ（1〜8の全長516m×奥行き112.5mの真ん中が原点）
+export const place = (x, y) => [x - 258, 56.25 - y];
+export function ring(r, site, gap = 0) {
   const p = [[r.x0 + gap, r.y0 + gap], [r.x1 - gap, r.y0 + gap], [r.x1 - gap, r.y1 - gap], [r.x0 + gap, r.y1 - gap]];
-  return [...p, p[0]].map(([x, y]) => toLngLat(...place(hall, x, y, venue), site));
+  return [...p, p[0]].map(([x, y]) => toLngLat(...place(x, y), site));
 }
 
 // 実際の地図の建物（外周の配列）から、ホール1〜8の中心と向きを求める。形が合わなければ null（推定のまま使う）

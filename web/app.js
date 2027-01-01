@@ -18,6 +18,12 @@ const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {
 let S = structuredClone(fresh);
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壊れていたら初期値 */ }
 if (S.tab === 'radar' || S.tab === 'map') { S.view = S.tab; S.tab = 'home'; }   // 前の版のタブ
+// 2027-01-01 に会場の範囲を測り直した。それより前に付けたブースの場所を、ホールと一緒に動かす
+if (S.fixed !== 1) {
+  const by = { 4: [18, 0], 5: [18, 0], 6: [18, 0], 7: [36, 0], 8: [36, 0], 9: [-450, -193], 10: [-450, -193], 11: [-450, -193], EV: [157, 14] };
+  for (const b of S.booths) { const [x, y] = by[b.hall] || [0, 0]; b.x0 += x; b.x1 += x; b.y0 += y; b.y1 += y; }
+  S.fixed = 1;
+}
 if (!S.v3) { S.v3 = true; S.view = 'real'; }   // 3D地図が入った版を初めて開いたとき
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -182,7 +188,7 @@ function renderList(now) {
 const PAD = 40, TOP = 64;
 let box0 = { x0: 0, y0: 0, w: 1, h: 1 };
 const boxW = () => $('mapbox').clientWidth || 360;
-const allScale = () => (boxW() - PAD * 2 + 24) / box0.w;
+const allScale = () => Math.min((boxW() - PAD * 2 + 24) / box0.w, Math.max(200, $('mapbox').clientHeight - TOP - 24) / box0.h);
 const K = () => scale || (S.trial ? allScale() : Math.max(allScale(), boxW() / 172));      // ふだんは、3ホールほどが入る大きさ
 // 全体を出すときは横に細長くて読めないので、縦だけ伸ばす（会場の略図だけ。GPSの地図は伸ばさない）
 const KY = () => K() * (S.trial ? 1 : Math.min(2.4, Math.max(1, ($('mapbox').clientHeight - TOP - 24) / (box0.h * K()))));
@@ -208,7 +214,7 @@ function renderMap(now) {
     const who = favs.filter(i => M.hallId(i.hall) === a.id && !M.placeOf(i, venue)?.booth), more = rest.filter(i => M.hallId(i.hall) === a.id && !M.placeOf(i, venue)?.booth), list = [...who, ...more], left = who.filter(i => !i.seen).length, total = inHall(a.id).length, word = ZONE[a.id];
     let inside;
     if (w < 84 || h < 56) {   // 小さいとき: 番号と、まだ見ていないお気に入りの人数だけ
-      const s = word ? Math.min(13, w / 4) : Math.min(w * .8, h * .5, 40), side = left && h < 56, tx = side ? x + w * .32 : x + w / 2, bx = side ? x + w - 13 : tx, by = side ? y + h / 2 : y + h - 16;
+      const s = word ? Math.min(13, w / 4) : Math.min(w * .8, h * .5, 40), side = left && h < 56 && (!word || h < 40), tx = side ? x + w * .32 : x + w / 2, bx = side ? x + w - 13 : tx, by = side ? y + h / 2 : y + h - 16;
       inside = `<text class="num" x="${tx}" y="${y + (left && !side ? (h - 24) / 2 : h / 2) + s * .35}" text-anchor="middle" font-size="${s}">${word || esc(a.id)}</text>` + (left ? `<circle cx="${bx}" cy="${by}" r="10" fill="var(--f${Math.max(...who.filter(i => !i.seen).map(i => i.favoriteLevel))})"/><text class="num" x="${bx}" y="${by + 5}" text-anchor="middle" font-size="15" fill="#fff">${left}</text>` : '');
     } else {
       const flat = !word && w > h * 1.5, lx = flat ? x + 58 : x + 9, top = flat ? y + 20 : y + (word ? 50 : 66), fit = Math.max(0, Math.floor((y + h - 4 - top) / 24 + .5)), n = list.length > fit ? Math.max(0, fit - 1) : list.length;
@@ -231,7 +237,6 @@ let m3 = null, m3look = '', d3 = null;
 function data3d(now) {
   const me = here(), favs = items.filter(i => i.favoriteLevel > 0 && !i.seen && M.shapeOf(i, now) !== 'ended').sort((a, b) => b.favoriteLevel - a.favoriteLevel || M.byTurn(now)(a, b));
   return {
-    venue: venueBase,
     halls: venue.areas.filter(a => a.kind === 'hall').map(a => {
       const f = favs.filter(i => M.hallId(i.hall) === a.id);
       return { id: a.id, r: a, name: a.name, label: ZONE[a.id] || a.id, temp: !!a.tentative, here: me?.rect.id === a.id || me?.rect.hall === a.id, sel: sel === a.id, count: f.length, top: f[0]?.favoriteLevel || 0, names: f.slice(0, f.length > 3 ? 2 : 3).map(i => ({ t: M.nameOf(i), lv: i.favoriteLevel })) };
@@ -273,14 +278,14 @@ const sig = v => { const s = JSON.stringify(v); let h = 5381; for (let i = 0; i 
 const locMsg = () => { if (S.trial && gps.on) return sentFix && { lat: sentFix.lat, lng: sentFix.lng, acc: Math.round(sentFix.acc) }; const l = myLoc(), r = l && M.findRect(venue, l.id); return r ? (r.kind === 'booth' ? { booth: r.id } : { area: r.id }) : null; };
 const locAt = () => S.trial && gps.on ? S.trial.geo : myLoc()?.at;   // 真ん中を置き直したら、同じ位置でも送り直す
 const toSend = () => S.trial ? M.watchItems(items) : M.watchItems(items, { favOnly: S.send.who === 'fav', day: S.send.day });
-const venueSig = () => sig([venue.booths, venue.geo ?? null]);
+const venueSig = () => sig([venue.booths, venue.geo ?? null, venue.areas, venue.northDeg || 0]);
 // まだStopWatchへ反映されていないもの
 function pending() {
   if (S.trial && !S.trial.geo) return [];   // 真ん中が決まるまでは、何も送らない
   const app = toSend(), loc = locMsg(), v = [];
   if (items.length && S.ack.app !== sig(app)) v.push('app');
   if (loc && S.ack.loc !== sig([loc, locAt()])) v.push('loc');
-  if (S.ack.venue !== venueSig() && (venue.booths.length || S.ack.venue)) v.push('venue');
+  if (S.ack.venue !== venueSig() && venue.areas.length) v.push('venue');
   return v;
 }
 function queueSync(ms = 700) { renderPill(); if (link.state === 'connected') { clearTimeout(timer); timer = setTimeout(sync, ms); } }

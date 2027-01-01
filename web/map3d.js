@@ -118,8 +118,8 @@ export class Map3D {
     const sig = JSON.stringify([d.halls, d.booths]); if (sig === this.#sig) return; this.#sig = sig;
     const gl = maplibregl, color = h => css(h.here ? '--here' : h.sel ? '--sel3' : h.temp ? '--temp3' : '--bay');
     const poly = (c, properties) => ({ type: 'Feature', properties, geometry: { type: 'Polygon', coordinates: [c] } });
-    this.#m.getSource('halls').setData(fc(d.halls.map(h => poly(ring(h.id, h.r, d.venue, this.#site, 1), { id: h.id, c: color(h), h: heightOf(h.id) + (h.sel ? 8 : 0) }))));
-    this.#m.getSource('booths').setData(fc(d.booths.map(b => poly(ring(b.hall, b.r, d.venue, this.#site), { c: css(b.color), b: heightOf(b.hall), h: heightOf(b.hall) + 14 }))));
+    this.#m.getSource('halls').setData(fc(d.halls.map(h => poly(ring(h.r, this.#site, 1), { id: h.id, c: color(h), h: heightOf(h.id) + (h.sel ? 8 : 0) }))));
+    this.#m.getSource('booths').setData(fc(d.booths.map(b => poly(ring(b.r, this.#site), { c: css(b.color), b: heightOf(b.hall), h: heightOf(b.hall) + 14 }))));
     for (const h of d.halls) {
       let k = this.#marks.get(h.id);
       if (!k) {
@@ -127,7 +127,7 @@ export class Map3D {
         k = { el, mk: new gl.Marker({ element: el }).setLngLat([0, 0]).addTo(this.#m) }; this.#marks.set(h.id, k);
       }
       k.h = heightOf(h.id) + (h.sel ? 8 : 0);
-      k.mk.setLngLat(toLngLat(...place(h.id, (h.r.x0 + h.r.x1) / 2 + (h.id === '10' ? -22 : h.id === '11' ? 22 : 0), (h.r.y0 + h.r.y1) / 2, d.venue), this.#site));   // 10と11は札が重なるので左右にずらす
+      k.mk.setLngLat(toLngLat(...place((h.r.x0 + h.r.x1) / 2 + (h.id === '10' ? -22 : h.id === '11' ? 22 : 0), (h.r.y0 + h.r.y1) / 2), this.#site));   // 10と11は札が重なるので左右にずらす
       for (const [c, v] of [['m3', true], ['here', h.here], ['sel', h.sel]]) k.el.classList.toggle(c, v);
       k.el.setAttribute('aria-label', `${h.name}、まだ見てないお気に入り${h.count}人`);
       k.el.innerHTML = `<b class="num ${h.label.length > 2 ? 'word' : ''}">${esc(h.label)}${h.count ? `<i style="background:var(--f${h.top})">${h.count}</i>` : ''}</b>` + (h.names.length ? `<span>${h.names.map(n => `<em style="--c:var(--f${n.lv})">${esc(n.t)}</em>`).join('')}${h.count > h.names.length ? `<small>ほか${h.count - h.names.length}人</small>` : ''}</span>` : '');
@@ -147,6 +147,6 @@ export class Map3D {
     const c = this.#m.cameraForBounds(b, { padding: { top: 70, bottom: 30, left: 14, right: 14 }, bearing: this.#site.up });
     this.#go({ center: c.center, zoom: c.zoom + .25, bearing: this.#site.up, pitch: this.#flat ? 0 : 55 }, smooth);
   }
-  to(id, d) { const h = d.halls.find(x => x.id === id); if (h) this.#go({ center: toLngLat(...place(id, (h.r.x0 + h.r.x1) / 2, (h.r.y0 + h.r.y1) / 2, d.venue), this.#site), zoom: Math.max(17, this.#m?.getZoom() || 0) }, true); }
+  to(id, d) { const h = d.halls.find(x => x.id === id); if (h) this.#go({ center: toLngLat(...place((h.r.x0 + h.r.x1) / 2, (h.r.y0 + h.r.y1) / 2), this.#site), zoom: Math.max(17, this.#m?.getZoom() || 0) }, true); }
   tilt() { this.#flat = !this.#flat; this.#go({ pitch: this.#flat ? 0 : 55 }, true); return this.#flat; }
 }
