@@ -13,7 +13,7 @@ const STAR = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 4.2 : 9.5,
 const starPath = STAR.map(p => p.map(n => n.toFixed(2)).join(' ')).join('L');
 // 一覧・地図で使うSVGの記号。中心14,14
 export function symbol(shape, fav, inner = false) {
-  const c = inner ? DEFAULT_THEME.fav[fav] : `var(--f${fav})`;
+  const c = `var(--f${fav})`;
   const g = {
     live: `<path d="M${starPath}Z" fill="${c}"/><circle r="13" fill="none" stroke="${c}" stroke-width="2"/>`,
     soon30: `<path d="M0-11 11 9H-11Z" fill="${c}"/>`,

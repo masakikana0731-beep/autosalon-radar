@@ -4,16 +4,19 @@ import { drawRadar, THEMES, DEFAULT_THEME, symbol } from './radar.js';
 import { PhotoCrop } from './photo.js';
 import { Gps, trialVenue, trialPeople, toXY, rectAt, tiles } from './trial.js';
 
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const SHOW_PLAN = false;   // 日ごとの「回る順」。まさきの希望で外した。true にすると会場タブに戻る
 const DATES = ['2027-01-15', '2027-01-16', '2027-01-17'];
 const dayName = d => `${+d.slice(5, 7)}/${+d.slice(8)}（${'日月火水木金土'[new Date(d + 'T00:00:00Z').getUTCDay()]}）`;
 
 // ---------------- 保存 ----------------
 const KEY = 'autosalon-radar.v1';
-const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {}, range: 2, look: 'radar', send: { who: 'all', day: '' }, theme: { preset: 0, color: '', size: 0, blip: 10, show: {} }, tab: 'radar', clock: true, trial: null };
+const fresh = { my: {}, added: [], imported: null, booths: [], loc: null, ack: {}, range: 2, look: 'radar', send: { who: 'all', day: '' }, theme: { preset: 0, color: '', size: 0, blip: 10, show: {} }, tab: 'home', view: 'map', clock: true, trial: null };
 let S = structuredClone(fresh);
 try { S = { ...S, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 壊れていたら初期値 */ }
+if (S.tab === 'radar' || S.tab === 'map') { S.view = S.tab; S.tab = 'home'; }   // 前の版のタブ
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
   catch { toast('スマホの保存領域がいっぱいで、変更を保存できませんでした'); }
@@ -24,8 +27,9 @@ let venueBase = { areas: [], booths: [], northDeg: 0 };
 let items = [], venue = venueBase, stale = false;
 const filter = { q: '', lv: 'all', hall: '', day: '', sort: 'fav' };
 let fix = null, sentFix = null, best = null, bestT = null, sentAt = 0, trail = [], count = 0, walked = 0, gpsErr = '';   // GPSの今の位置と、StopWatchへ送った位置
-const gps = new Gps(p => onFix(p), e => { gpsErr = e; log('GPS: ' + e); if (S.tab === 'map') renderTrial(); });
-let placing = null, mapZoom = 2.1, plan = '';
+const gps = new Gps(p => onFix(p), e => { gpsErr = e; log('GPS: ' + e); if (S.tab === 'home') renderTrial(); });
+let pinch = null, follow = true;   // follow: GPSの現在地に合わせて地図を動かす。指で地図を動かしたら止める
+let placing = null, scale = 0, sel = '', plan = '';   // scale: 地図の縮尺（1mが何px。0は自動）。sel: 地図で選んだホール
 
 // S.trial があるあいだは「お試し」。{geo, at, my, loc, tiles} で、本物の S.my・S.loc・S.booths には触らない
 const myData = () => S.trial ? S.trial.my : S.my;
@@ -49,7 +53,11 @@ function changed() { save(); rebuild(); render(); queueSync(); }
 
 // ---------------- 表示の部品 ----------------
 let toastT;
-function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3500); }
+function toast(s, label, fn) {
+  const t = $('toast'); t.textContent = s;
+  if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { t.classList.remove('on'); fn(); }; t.append(b); }
+   t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), label ? 6000 : 3500);
+}
 const myLoc = () => S.trial ? S.trial.loc : S.loc;
 function here() {
   if (S.trial?.geo && gps.on && fix) {
@@ -59,7 +67,7 @@ function here() {
   const l = myLoc(), r = l && M.findRect(venue, l.id);
   return r ? { ...M.center(r), rect: r } : null;
 }
-const areaName = r => r.kind === 'gps' ? 'GPS ' + r.name : r.kind === 'booth' ? `ブース${r.id}` : r.name;
+const areaName = r => r.kind === 'gps' ? r.name : r.kind === 'booth' ? `ブース${r.id}` : r.name;
 function whereText(it) {
   const h = here(), p = M.placeOf(it, venue);
   const place = [it.hall, it.boothNumber && '#' + it.boothNumber].filter(Boolean).join(' ') || '場所未発表';
@@ -68,35 +76,78 @@ function whereText(it) {
   return b.dist < 15 ? `${place}・すぐ近く` : `${place}・${M.compass(b.deg)}へ約${M.distText(b.dist)}`;
 }
 const TICK = '<span><svg viewBox="0 0 24 24"><path d="M4 12.5 10 18 20 6"/></svg></span>';
+const HEART = 'M15 26C6 19 3 15 3 10.500A6 6 0 0 1 15 8a6 6 0 0 1 12 2.500C27 15 24 19 15 26Z';
+const ZONE = { W: '西', C: '中', E: '東', N: '北', EV: 'イベント' };
+function plate(it) {
+  const h = M.hallId(it.hall), no = it.boothNumber ? esc(String(it.boothNumber).split(/[・,、]/)[0]) : '';
+  if (!h) return no ? `<span class="plate num one">${no}</span>` : '<span class="plate none">場所<br>未発表</span>';
+  return `<span class="plate num ${ZONE[h] ? 'one' : ''}" ${h === 'EV' ? 'style="font-size:11.5px;white-space:nowrap"' : ''}>${ZONE[h] || esc(h)}${no ? `<small>${no}</small>` : ''}</span>`;
+}
+function away(it) {   // 現在地からの方向と距離
+  const h = here(), p = M.placeOf(it, venue);
+  if (!h || !p) return '';
+  const b = M.bearing(h, p, venue.northDeg);
+  return b.dist < 15 ? 'すぐ近く' : `${M.compass(b.deg)}へ約${M.distText(b.dist)}`;
+}
 function row(it, now, tools = true, warn = '') {
-  const sh = M.shapeOf(it, now), soon = sh === 'live' || sh === 'soon30';
-  return `<li data-id="${it.id}" class="${it.seen ? 'seen' : ''}"><button class="who" data-a="open">${symbol(sh, it.favoriteLevel)}<span><b>${esc(M.nameOf(it))}</b><small>${esc(it.boothName)}・<span class="${soon ? 'soon' : ''}">${esc(M.remainText(it, now))}</span></small><small>${esc(whereText(it))}</small>${warn ? `<small class="warn">${esc(warn)}</small>` : ''}</span></button>`
-    + (tools ? `<button class="lv" data-a="fav" data-v="${it.favoriteLevel}" aria-label="お気に入り ${M.FAV[it.favoriteLevel]}。押すと変わる"><span>${it.favoriteLevel || '–'}</span></button>` : '')
+  const sh = M.shapeOf(it, now), soon = sh === 'live' || sh === 'soon30', far = away(it);
+  return `<li data-id="${it.id}" class="${it.seen ? 'seen' : ''}"><button class="who" data-a="open">${plate(it)}<span class="what"><b>${esc(M.nameOf(it))}</b><small>${esc(it.boothName)}</small><small class="when">${symbol(sh, it.favoriteLevel)}<span><span class="${soon ? 'soon' : ''}">${esc(M.remainText(it, now))}</span>${far ? '・' + far : ''}</span></small>${warn ? `<small class="warn">${esc(warn)}</small>` : ''}</span></button>`
+    + (tools ? `<button class="lv" data-a="fav" data-v="${it.favoriteLevel}" aria-label="お気に入り ${M.FAV[it.favoriteLevel]}。押すと変わる"><svg viewBox="0 0 30 30"><path d="${HEART}"/>${it.favoriteLevel ? `<text x="15" y="18.500">${it.favoriteLevel}</text>` : ''}</svg></button>` : '')
     + `<button class="tick" data-a="seen" aria-pressed="${it.seen}" aria-label="見た">${TICK}</button></li>`;
 }
 
 // ---------------- 描き直し ----------------
+function drawWhere() {
+  const h = here(), p = $('wherePlate'), r = h?.rect, t = !r ? '?' : r.id === 'EV' ? 'EV' : r.id || '–';
+  $('whereName').textContent = r ? areaName(r) : '選んでください';
+  $('whereLabel').textContent = h?.gps ? '現在地（GPS）' : '現在地';
+  p.textContent = t; p.classList.toggle('word', t.length > 2);
+}
 function render() {
-  const now = M.nowSec(), h = here();
-  $('whereName').textContent = h ? areaName(h.rect) : '選んでください';
+  const now = M.nowSec();
+  drawWhere();
   document.documentElement.dataset.look = S.look;
   $('trialBar').hidden = !S.trial;
   for (const b of $('tabs').children) { const on = b.dataset.t === S.tab; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); $('t-' + b.dataset.t).hidden = !on; }
-  ({ radar: renderRadar, list: renderList, map: renderMap, watch: renderWatch })[S.tab](now);
+  ({ home: renderHome, list: renderList, watch: renderWatch })[S.tab](now);
 }
-function renderRadar(now) {
-  $('ranges').innerHTML = M.RANGES.map((r, i) => `<button data-i="${i}" aria-pressed="${i === S.range}">${r}m</button>`).join('');
-  $('planDay').innerHTML = [['', '出番順'], ...days().map(d => [d, +d.slice(8) + '日'])].map(([v, t]) => `<button data-v="${v}" aria-pressed="${plan === v}">${t}</button>`).join('');
+const inHall = id => items.filter(i => M.hallId(i.hall) === id);
+function renderHome(now) {
+  for (const b of $('view').children) { b.setAttribute('aria-pressed', b.dataset.v === S.view); $('v-' + b.dataset.v).hidden = b.dataset.v !== S.view; }
+  if (S.view === 'map') renderMap(now);
+  else $('ranges').innerHTML = M.RANGES.map((r, i) => `<button data-i="${i}" aria-pressed="${i === S.range}">${r}m</button>`).join('');
+  const at = here()?.rect;
+  $('rail').innerHTML = venue.areas.filter(a => a.kind === 'hall').map(a => {
+    const f = inHall(a.id).filter(i => i.favoriteLevel > 0 && !i.seen), top = Math.max(0, ...f.map(i => i.favoriteLevel));
+    return `<button data-h="${esc(a.id)}" class="${ZONE[a.id] ? 'word' : ''} ${at?.id === a.id || at?.hall === a.id ? 'here' : ''}" aria-pressed="${sel === a.id}" aria-label="${esc(a.name)}、まだ見てないお気に入り${f.length}人">${ZONE[a.id] || esc(a.id)}${f.length ? `<small style="background:var(--f${top})">${f.length}</small>` : ''}</button>`;
+  }).join('');
+  renderTrial();
+  $('placing').hidden = !placing;
+  if (placing) $('placing').firstElementChild.textContent = `ブース${placing.boothNumber}がある所をタップ`;
+  renderNext(now);
+}
+function renderNext(now) {
+  const a = sel && venue.areas.find(x => x.id === sel);
+  $('hereBtn').hidden = !a || a.kind !== 'hall' || here()?.rect.id === sel;
+  $('planDay').hidden = !SHOW_PLAN || !!a;
+  if (a) {
+    const l = inHall(sel).sort((x, y) => y.favoriteLevel - x.favoriteLevel || M.byTurn(now)(x, y));
+    $('homeTitle').innerHTML = `${esc(a.name)}<small>${a.kind === 'group' ? 'ホール番号が未発表の人 ' : ''}${l.length}人</small>`;
+    $('next').innerHTML = l.map(i => row(i, now)).join('') || '<li class="empty">このホールと発表されている人は、まだいません。</li>';
+    return;
+  }
+  $('homeTitle').textContent = plan ? '回る順' : '次の出番';
+  if (SHOW_PLAN) $('planDay').innerHTML = [['', '出番順'], ...days().map(d => [d, +d.slice(8) + '日'])].map(([v, t]) => `<button data-v="${v}" aria-pressed="${plan === v}">${t}</button>`).join('');
   if (plan) {
     const p = M.planDay(items, venue, here(), plan, now), part = (t, s, l) => l.length ? `<li class="head">${t}<small>${s}</small></li>` + l.join('') : '';
     $('next').innerHTML = part('時間が決まっている人', '出番の早い順', p.timed.map(x => row(x.it, now, false, x.warn)))
-      + part('時間未発表の人', `${here() ? '現在地' : '最初の人'}から近い順。日にち未発表の人も入っています`, p.route.map(i => row(i, now, false)))
-      + part('場所が分からない人', '発表されたら「時間・場所を直す」で入れられます', p.lost.map(i => row(i, now, false)))
+      + part('時間未発表の人', `${here() ? '現在地' : '最初の人'}から近い順`, p.route.map(i => row(i, now, false)))
+      + part('場所が分からない人', '', p.lost.map(i => row(i, now, false)))
       || '<li class="empty">この日に回るお気に入りはありません。</li>';
     return;
   }
   const next = items.filter(i => i.favoriteLevel > 0 && !i.seen && M.shapeOf(i, now) !== 'ended').sort(M.byTurn(now));
-  $('next').innerHTML = next.map(i => row(i, now, false)).join('') || '<li class="empty">まだお気に入りがありません。「一覧」で数字の丸を押すと、レーダーに出ます。</li>';
+  $('next').innerHTML = next.map(i => row(i, now, false)).join('') || '<li class="empty">まだお気に入りがありません。「さがす」でハートを押すと、ここと地図に出ます。</li>';
 }
 function shown(now) {
   const q = filter.q.trim().toLowerCase(), group = { W: [1, 3], C: [4, 6], E: [7, 8], N: [9, 11] }[filter.hall];
@@ -118,36 +169,57 @@ function renderList(now) {
   $('favChips').innerHTML = chips.map(([v, t]) => `<button data-v="${v}" aria-pressed="${filter.lv === v}">${t}</button>`).join('');
   const l = shown(now);
   $('count').textContent = `${l.length}人を表示${stale ? '（保存してあるデータ）' : ''}`;
-  $('list').innerHTML = l.map(i => row(i, now)).join('') || '<li class="empty">条件に合う人がいません。絞り込みをゆるめてください。</li>';
+  let last = null;
+  const head = i => { const h = M.hallId(i.hall); if (filter.sort !== 'hall' || h === last) return ''; last = h; return `<li class="head">${esc(h ? venue.areas.find(a => a.id === h)?.name || i.hall : '場所未発表')}<small>${l.filter(x => M.hallId(x.hall) === h).length}人</small></li>`; };
+  $('list').innerHTML = l.map(i => head(i) + row(i, now)).join('') || '<li class="empty">条件に合う人がいません。絞り込みをゆるめてください。</li>';
 }
+// 地図はpxで描く。文字と記号の大きさは縮尺によらず同じで、広げるほど多くの名前が出る
+const PAD = 40, TOP = 64;
+let box0 = { x0: 0, y0: 0, w: 1, h: 1 };
+const boxW = () => $('mapbox').clientWidth || 360;
+const allScale = () => (boxW() - PAD * 2 + 24) / box0.w;
+const K = () => scale || (S.trial ? allScale() : Math.max(allScale(), boxW() / 172));      // ふだんは、3ホールほどが入る大きさ
+// 全体を出すときは横に細長くて読めないので、縦だけ伸ばす（会場の略図だけ。GPSの地図は伸ばさない）
+const KY = () => K() * (S.trial ? 1 : Math.min(2.4, Math.max(1, ($('mapbox').clientHeight - TOP - 24) / (box0.h * K()))));
+const maxScale = () => venue.booths.length || placing ? 9 : 4;   // ブースの位置がないうちは、広げすぎても何も出ない
+const px = x => (x - box0.x0) * K() + PAD - 12, py = y => (y - box0.y0) * KY() + TOP;
+const cut = (s, w, size) => { const n = Math.max(1, Math.floor(w / size)); return s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s; };
 function renderMap(now) {
-  const all = [...venue.areas.filter(a => a.kind === 'hall')];
-  const me = here(), pts = [...all, ...(me ? [{ x0: me.x, y0: me.y, x1: me.x, y1: me.y }] : [])];
+  const all = venue.areas.filter(a => a.kind === 'hall'), me = here();
   if (!all.length) return;
-  const x0 = Math.min(...pts.map(a => a.x0)) - 12, y0 = Math.min(...pts.map(a => a.y0)) - 12;
-  const w = Math.max(...pts.map(a => a.x1)) + 12 - x0, h = Math.max(...pts.map(a => a.y1)) + 12 - y0, real = !!S.trial?.tiles;
-  svgClass(real);
-  const svg = $('map'), px = ($('mapbox').clientWidth || 360) * (S.trial ? Math.max(1, mapZoom / 2.1) : mapZoom);
-  svg.setAttribute('viewBox', `${x0} ${y0} ${w} ${h}`);
-  svg.style.width = px + 'px';
-  svg.style.height = px * h / w + 'px';
-  const favs = items.filter(i => i.favoriteLevel > 0 && M.shapeOf(i, now) !== 'ended').sort(M.byTurn(now));
-  const mark = (i, x, y, s) => `<g transform="translate(${x - s / 2} ${y - s / 2}) scale(${s / 28})" opacity="${i.seen ? .45 : 1}">${symbol(M.shapeOf(i, now), i.favoriteLevel, true)}</g>`;
-  svg.innerHTML = (real ? tiles(S.trial.geo, x0, y0, x0 + w, y0 + h).map(t => `<image href="${t.url}" x="${t.x}" y="${t.y}" width="${t.w + .3}" height="${t.h + .3}" preserveAspectRatio="none"/>`).join('') : '') + all.map(a => {
-    const c = M.center(a), isHere = me && (me.rect.id === a.id || (me.x > a.x0 && me.x < a.x1 && me.y > a.y0 && me.y < a.y1));
-    const inHall = favs.filter(i => M.hallId(i.hall) === a.id && !M.placeOf(i, venue)?.booth), W = a.x1 - a.x0;
-    const col = Math.max(1, Math.floor(W / 24)), fit = Math.min(inHall.length, col * (a.y1 - a.y0 > 80 ? 2 : 1));
-    return `<g class="hall ${isHere ? 'here' : ''} ${a.tentative ? 'temp' : ''}" data-hall="${esc(a.id)}" role="button" tabindex="0" aria-label="${esc(a.name)} お気に入り${inHall.length}人"><rect x="${a.x0}" y="${a.y0}" width="${W}" height="${a.y1 - a.y0}"/><text x="${c.x}" y="${a.y0 + 21}" font-size="${a.id === 'EV' ? 11 : 19}" font-weight="700">${a.id === 'EV' ? 'イベント' : esc(a.id)}</text>`
-      + inHall.slice(0, fit).map((i, k) => mark(i, a.x0 + W * ((k % col) + 1) / (Math.min(col, fit) + 1), a.y0 + 36 + 23 * Math.floor(k / col), 20)).join('')
-      + (inHall.length > fit ? `<text x="${c.x}" y="${a.y1 - 5}" font-size="11">ほか${inHall.length - fit}人</text>` : '') + '</g>';
-  }).join('')
-    + venue.booths.map(b => `<rect class="booth" x="${b.x0}" y="${b.y0}" width="${b.x1 - b.x0}" height="${b.y1 - b.y0}" pointer-events="none"/>`).join('')
-    + favs.map(i => { const p = M.placeOf(i, venue); return p?.booth ? mark(i, p.x, p.y, 18) : ''; }).join('')
-    + (me?.gps ? `<g pointer-events="none">${trail.length > 1 ? `<polyline class="trail" points="${trail.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}"/>` : ''}<circle class="acc" cx="${me.x}" cy="${me.y}" r="${Math.min(400, fix.acc)}"/></g>` : '')
-    + (me ? `<g pointer-events="none"><circle cx="${me.x}" cy="${me.y + (me.rect.kind === 'hall' ? 34 : 0)}" r="7" class="dot" fill="none" stroke="#fff" stroke-width="2"/><circle cx="${me.x}" cy="${me.y + (me.rect.kind === 'hall' ? 34 : 0)}" r="3" fill="#fff"/></g>` : '');
-  renderTrial();
-  $('placing').hidden = !placing;
-  if (placing) $('placing').firstElementChild.textContent = `ブース${placing.boothNumber}がある所をタップ`;
+  const pts = [...all, ...(me ? [{ x0: me.x, y0: me.y, x1: me.x, y1: me.y }] : [])], lo = k => Math.min(...pts.map(a => a[k])), hi = k => Math.max(...pts.map(a => a[k]));
+  box0 = { x0: lo('x0'), y0: lo('y0'), w: hi('x1') - lo('x0'), h: hi('y1') - lo('y0') };
+  const k = K(), ky = KY(), W = box0.w * k + PAD * 2 - 24, H = box0.h * ky + TOP + 20, real = !!S.trial?.tiles, svg = $('map');
+  svg.classList.toggle('real', real); $('osm').hidden = !real;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.style.marginTop = Math.max(0, ($('mapbox').clientHeight - H) / 2) + 'px';
+  const favs = items.filter(i => i.favoriteLevel > 0 && M.shapeOf(i, now) !== 'ended').sort((a, b) => a.seen - b.seen || M.byTurn(now)(a, b));
+  const mark = (i, x, y, s) => `<g transform="translate(${x - s / 2} ${y - s / 2}) scale(${s / 28})">${symbol(M.shapeOf(i, now), i.favoriteLevel, true)}</g>`;
+  const person = (i, x, y, w) => `<g ${i.seen ? 'opacity=".45" text-decoration="line-through"' : i.favoriteLevel ? '' : 'opacity=".7"'}>${mark(i, x + 8, y, 16)}<text x="${x + 21}" y="${y + 5}" font-size="14" font-weight="${i.favoriteLevel ? 700 : 400}">${esc(cut(M.nameOf(i), w - 21, 14))}</text></g>`;
+  const rest = items.filter(i => !i.favoriteLevel && M.shapeOf(i, now) !== 'ended').sort(M.byTurn(now));
+  const halls = all.map(a => {
+    const x = px(a.x0), y = py(a.y0), w = (a.x1 - a.x0) * k - 3, h = (a.y1 - a.y0) * ky - 3;
+    const isHere = me && (me.rect.id === a.id || me.rect.hall === a.id || (me.x > a.x0 && me.x < a.x1 && me.y > a.y0 && me.y < a.y1));
+    const who = favs.filter(i => M.hallId(i.hall) === a.id && !M.placeOf(i, venue)?.booth), more = rest.filter(i => M.hallId(i.hall) === a.id && !M.placeOf(i, venue)?.booth), list = [...who, ...more], left = who.filter(i => !i.seen).length, total = inHall(a.id).length, word = ZONE[a.id];
+    let inside;
+    if (w < 84 || h < 56) {   // 小さいとき: 番号と、まだ見ていないお気に入りの人数だけ
+      const s = word ? Math.min(13, w / 4) : Math.min(w * .8, h * .5, 40), side = left && h < 56, tx = side ? x + w * .32 : x + w / 2, bx = side ? x + w - 13 : tx, by = side ? y + h / 2 : y + h - 16;
+      inside = `<text class="num" x="${tx}" y="${y + (left && !side ? (h - 24) / 2 : h / 2) + s * .35}" text-anchor="middle" font-size="${s}">${word || esc(a.id)}</text>` + (left ? `<circle cx="${bx}" cy="${by}" r="10" fill="var(--f${Math.max(...who.filter(i => !i.seen).map(i => i.favoriteLevel))})"/><text class="num" x="${bx}" y="${by + 5}" text-anchor="middle" font-size="15" fill="#fff">${left}</text>` : '');
+    } else {
+      const flat = !word && w > h * 1.5, lx = flat ? x + 58 : x + 9, top = flat ? y + 20 : y + (word ? 50 : 66), fit = Math.max(0, Math.floor((y + h - 4 - top) / 24 + .5)), n = list.length > fit ? Math.max(0, fit - 1) : list.length;
+      inside = `<text class="num" x="${x + 9}" y="${y + (word ? 28 : 42)}" font-size="${word ? 20 : 44}">${word || esc(a.id)}</text>${flat ? '' : `<text class="more" x="${x + w - 8}" y="${y + 20}" text-anchor="end">${total}人</text>`}`
+        + list.slice(0, n).map((i, j) => person(i, lx, top + j * 24, x + w - lx - 4)).join('') + (list.length > n ? `<text class="more" x="${lx}" y="${top + n * 24 + 5}">ほか${list.length - n}人</text>` : '');
+    }
+    return `<g class="hall ${isHere ? 'here' : ''} ${a.tentative ? 'temp' : ''} ${sel === a.id ? 'sel' : ''}" data-hall="${esc(a.id)}" role="button" tabindex="0" aria-label="${esc(a.name)} お気に入り${who.length}人"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>${inside}</g>`;
+  }).join('');
+  // 西・中・東・北の見出し。ホール番号が未発表の人はここに数える
+  const zones = venue.areas.filter(a => a.kind === 'group').map(a => { const n = inHall(a.id).length, w = (a.x1 - a.x0) * k; return `<g class="zone ${sel === a.id ? 'sel' : ''}" data-hall="${esc(a.id)}" role="button" tabindex="0"><text x="${px(a.x0) + 2}" y="${py(a.y0) - 10}">${w > 190 ? esc(a.name) + (n ? `（番号未発表 ${n}人）` : '') : ZONE[a.id] || ''}</text></g>`; }).join('');
+  svg.innerHTML = (real ? tiles(S.trial.geo, box0.x0 - PAD / k, box0.y0 - TOP / k, box0.x0 + box0.w + PAD / k, box0.y0 + box0.h + PAD / k).map(t => `<image href="${t.url}" x="${px(t.x)}" y="${py(t.y)}" width="${t.w * k + .5}" height="${t.h * k + .5}" preserveAspectRatio="none"/>`).join('') : '')
+    + halls + zones
+    + venue.booths.map(b => `<rect class="booth" x="${px(b.x0)}" y="${py(b.y0)}" width="${(b.x1 - b.x0) * k}" height="${(b.y1 - b.y0) * ky}" rx="2" pointer-events="none"/>`).join('')
+    + favs.map(i => { const p = M.placeOf(i, venue); return p?.booth ? `<g pointer-events="none" fill="var(--bayInk)">${k > 1 ? person(i, px(p.x) - 8, py(p.y), 110) : mark(i, px(p.x), py(p.y), 14)}</g>` : ''; }).join('')
+    + (me?.gps ? `<g pointer-events="none">${trail.length > 1 ? `<polyline class="trail" points="${trail.map(p => px(p.x).toFixed(1) + ',' + py(p.y).toFixed(1)).join(' ')}"/>` : ''}<circle class="acc" cx="${px(me.x)}" cy="${py(me.y)}" r="${Math.min(400, fix.acc) * k}"/></g>` : '')
+    + (me && me.rect.kind !== 'hall' ? `<circle class="dot" cx="${px(me.x)}" cy="${py(me.y)}" r="9" pointer-events="none"/>` : '');
 }
 $('legend').innerHTML = [['live', '出演中'], ['soon30', '30分以内'], ['soon60', '1時間以内'], ['later', 'それより先'], ['unknown', '時間未発表']].map(([s, t]) => `<li>${symbol(s, 3)}${t}</li>`).join('') + [1, 2, 3].map(l => `<li>${symbol('soon60', l)}${M.FAV[l]}</li>`).join('');
 
@@ -349,18 +421,28 @@ $('sDay').onchange = e => { S.send.day = e.target.value; changed(); };
 $('look').value = S.look; $('look').onchange = e => { S.look = e.target.value; save(); render(); };
 
 // ---------------- 操作 ----------------
-function go(t) { S.tab = t; if (t !== 'map') placing = null; save(); render(); scrollTo(0, 0); if (t === 'map') centerMap(); }
+function go(t) { S.tab = t; if (t !== 'home') placing = null; save(); render(); scrollTo(0, 0); if (t === 'home') centerMap(); }
+function show(v) { S.view = v; save(); render(); centerMap(); }
+$('view').onclick = e => { const b = e.target.closest('button'); if (b) { placing = null; show(b.dataset.v); } };
+function pick(id, move = true) { sel = sel === id ? '' : id; render(); if (sel && move) centerMap(venue.areas.find(a => a.id === sel)); }
+$('rail').onclick = e => { const b = e.target.closest('button'); if (b) pick(b.dataset.h); };
+$('hereBtn').onclick = () => setHere(sel);
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.t); };
 $('pill').onclick = () => go('watch');
-$('planDay').onclick = e => { const b = e.target.closest('button'); if (b) { plan = b.dataset.v; renderRadar(M.nowSec()); } };
+$('planDay').onclick = e => { const b = e.target.closest('button'); if (b) { plan = b.dataset.v; renderNext(M.nowSec()); } };
 $('ranges').onclick = e => { const b = e.target.closest('button'); if (b) { S.range = +b.dataset.i; save(); render(); } };
+function seenIt(it) {
+  mine(it, { seen: !it.seen });
+  const id = it.id, undo = it.seen;
+  toast(undo ? `${M.nameOf(it)}を「まだ」に戻しました` : `${M.nameOf(it)}を「見た」にしました`, '元に戻す', () => { const n = items.find(i => i.id === id); if (n) mine(n, { seen: undo }); });
+}
 function rowClick(e) {
   const b = e.target.closest('button'), li = e.target.closest('li[data-id]');
   if (!b || !li) return;
   const it = items.find(i => i.id === +li.dataset.id);
   if (b.dataset.a === 'open') openItem(it.id);
   else if (b.dataset.a === 'fav') mine(it, { fav: (it.favoriteLevel + 1) % 4 });
-  else { mine(it, { seen: !it.seen }); toast(it.seen ? `${M.nameOf(it)}を「まだ」に戻しました` : `${M.nameOf(it)}を「見た」にしました`); }
+  else seenIt(it);
 }
 $('next').onclick = $('list').onclick = rowClick;
 $('q').oninput = e => { filter.q = e.target.value; renderList(M.nowSec()); };
@@ -373,22 +455,15 @@ for (const [id, k] of [['fHall', 'hall'], ['fDay', 'day'], ['fSort', 'sort']]) $
 
 function sheet(html) { const d = $('sheet'); $('sheetBody').innerHTML = '<button class="x" data-x aria-label="閉じる">×</button>' + html; if (!d.open) d.showModal(); d.scrollTop = 0; }
 $('sheet').onclick = e => { if (e.target === $('sheet') || e.target.closest('[data-x]')) $('sheet').close(); };
-function setHere(id) { const l = { id, at: M.nowSec() }; if (S.trial) { gps.stop(); S.trial.loc = l; } else S.loc = l; $('sheet').close(); changed(); const r = M.findRect(venue, id); toast(`現在地を${areaName(r)}にしました`); }
+function setHere(id) { const l = { id, at: M.nowSec() }; if (S.trial) { gps.stop(); S.trial.loc = l; } else S.loc = l; $('sheet').close(); changed(); const r = M.findRect(venue, id); if (S.tab === 'home') centerMap(r); toast(`現在地を${areaName(r)}にしました`); }
 
 $('where').onclick = () => {
   const halls = venue.areas.filter(a => a.kind === 'hall');
-  sheet('<h3>いまどこにいますか</h3><div class="halls">' + halls.map(a => `<button data-h="${esc(a.id)}" class="${a.id === 'EV' ? 'long' : ''}" aria-pressed="${myLoc()?.id === a.id}">${a.id === 'EV' ? 'イベントホール' : esc(a.id)}</button>`).join('') + '</div>'
-    + (venue.booths.length ? '<p class="quiet">場所を付けたブース</p><div class="halls">' + venue.booths.map(b => `<button data-h="${esc(b.id)}" aria-pressed="${myLoc()?.id === b.id}">#${esc(b.id)}</button>`).join('') + '</div>' : '')
+  sheet('<h3>いまどこにいますか</h3><div class="halls num">' + halls.map(a => `<button data-h="${esc(a.id)}" class="${a.id === 'EV' ? 'long' : ''}" aria-pressed="${myLoc()?.id === a.id}">${a.id === 'EV' ? 'イベントホール' : esc(a.id)}</button>`).join('') + '</div>'
+    + (venue.booths.length ? '<p class="quiet">場所を付けたブース</p><div class="halls num">' + venue.booths.map(b => `<button data-h="${esc(b.id)}" aria-pressed="${myLoc()?.id === b.id}">#${esc(b.id)}</button>`).join('') + '</div>' : '')
     + '<p class="quiet">選んだホールの真ん中を現在地として、方向と距離を計算します（目安）。屋内のGPSは大きくずれるため、会場では使っていません。</p>' + (S.trial ? '' : '<button class="btn wide" data-trial>会場の外でGPSを試す</button>'));
   $('sheetBody').onclick = e => { const b = e.target.closest('[data-h]'); if (b) setHere(b.dataset.h); else if (e.target.closest('[data-trial]')) { $('sheet').close(); startTrial(); } };
 };
-function openHall(id) {
-  const a = venue.areas.find(x => x.id === id), now = M.nowSec();
-  const l = items.filter(i => M.hallId(i.hall) === id).sort((x, y) => y.favoriteLevel - x.favoriteLevel || M.byTurn(now)(x, y));
-  sheet(`<h3>${esc(a.name)}</h3><button class="btn main wide" id="hereBtn">ここを現在地にする</button><ol class="rows">${l.map(i => row(i, now, false)).join('') || '<li class="empty">このホールと発表されている人は、まだいません。</li>'}</ol>`);
-  $('hereBtn').onclick = () => setHere(id);
-  $('sheetBody').onclick = e => { if (e.target.closest('li')) { rowClick(e); if (!e.target.closest('[data-a=open]')) openHall(id); } };
-}
 function openItem(id) {
   const it = items.find(i => i.id === id), now = M.nowSec();
   if (!it) return;
@@ -398,14 +473,15 @@ function openItem(id) {
   sheet(`<h3>${esc(M.nameOf(it))}</h3><p>${esc(it.boothName)}${it.eventTitle ? '・' + esc(it.eventTitle) : ''}</p>
     <div class="seg" role="group" aria-label="お気に入り">${M.FAV.map((t, l) => `<button data-l="${l}" style="--c:var(--f${l})" aria-pressed="${it.favoriteLevel === l}">${t}</button>`).join('')}</div>
     <dl><dt>出番</dt><dd>${esc(when)}（${esc(M.remainText(it, now))}）</dd><dt>場所</dt><dd>${esc(whereText(it))}</dd><dt>情報</dt><dd>${S.trial ? '架空' : it.mine || it.id >= 900000 ? '自分で入力' : it.status === 'confirmed' ? '確認済み' : '未確認'}</dd><dt>出典</dt><dd>${src}</dd>${it.note ? `<dt>メモ</dt><dd>${esc(it.note)}</dd>` : ''}</dl>
-    <button class="btn main wide" data-b="seen">${it.seen ? '「まだ見てない」に戻す' : '見た'}</button>
+    <div class="two"><button class="btn main" data-b="seen">${it.seen ? 'まだ見てないに戻す' : '見た'}</button>${M.hallId(it.hall) ? '<button class="btn" data-b="map">地図で見る</button>' : ''}</div>
     ${S.trial ? '' : `<div class="two"><button class="btn" data-b="edit">時間・場所を直す</button>${it.boothNumber ? `<button class="btn" data-b="place">${placed ? 'ブースの場所を付け直す' : 'ブースの場所を地図に付ける'}</button>` : ''}</div>`}`);
   $('sheetBody').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.l) { mine(it, { fav: +b.dataset.l }); openItem(id); }
-    else if (b.dataset.b === 'seen') { mine(it, { seen: !it.seen }); $('sheet').close(); }
+    else if (b.dataset.b === 'seen') { $('sheet').close(); seenIt(it); }
+    else if (b.dataset.b === 'map') { $('sheet').close(); sel = M.hallId(it.hall); S.view = 'map'; if (boxW() / K() > 300) scale = 0; go('home'); centerMap(M.placeOf(it, venue)?.booth ? { ...M.placeOf(it, venue) } : venue.areas.find(a => a.id === sel)); }
     else if (b.dataset.b === 'edit') editItem(it);
-    else if (b.dataset.b === 'place') { $('sheet').close(); placing = it; go('map'); }
+    else if (b.dataset.b === 'place') { $('sheet').close(); placing = it; S.view = 'map'; go('home'); centerMap(venue.areas.find(a => a.id === M.hallId(it.hall))); }
   };
 }
 function editItem(it) {
@@ -441,7 +517,6 @@ function editItem(it) {
 $('add').onclick = () => S.trial ? toast('お試し中は足せません。「終わる」を押してからにしてください') : editItem(null);
 
 // ---------------- 会場の外でGPSを試す ----------------
-const svgClass = real => { $('map').classList.toggle('real', real); $('osm').hidden = !real; };
 function onFix(p) {
   gpsErr = '';
   if (S.trial && !S.trial.geo) {           // 始めた直後。粗い位置で真ん中を決めないよう、少し待っていちばん良いものを使う
@@ -461,18 +536,18 @@ function onFix(p) {
   if (!last || d >= 3) { trail.push(xy); walked += d; if (trail.length > 400) trail.shift(); }
   const s = sentFix && toXY(S.trial.geo, sentFix.lat, sentFix.lng), gap = Date.now() - sentAt;
   if (!s || (gap >= 4000 && Math.hypot(xy.x - s.x, xy.y - s.y) >= 4) || gap >= 60000) { sentFix = fix; sentAt = Date.now(); queueSync(0); }
-  if (S.tab === 'map' || S.tab === 'radar') $('whereName').textContent = areaName(here().rect);
-  if (S.tab === 'map' && !$('sheet').open) renderMap(M.nowSec());
+  drawWhere();
+  if (S.tab === 'home' && !$('sheet').open && !pinch) { renderHome(M.nowSec()); if (follow) centerMap(); }
 }
 function startTrial() {
   S.trial = { geo: null, wait: Date.now(), at: M.nowSec(), my: {}, loc: null, tiles: S.trial?.tiles || '' };
-  clearTimeout(bestT); fix = sentFix = best = placing = null; gpsErr = ''; plan = '';
-  gps.stop(); gps.start(); go('map');
+  clearTimeout(bestT); fix = sentFix = best = placing = null; gpsErr = ''; plan = sel = ''; scale = 0; follow = true;
+  gps.stop(); gps.start(); S.view = 'map'; go('home');
 }
-function endTrial() { clearTimeout(bestT); gps.stop(); S.trial = null; fix = sentFix = best = placing = null; trail = []; plan = ''; changed(); toast(S.loc ? '元のデータに戻しました' : '元のデータに戻しました。上の「現在地」を選んでください'); }
+function endTrial() { clearTimeout(bestT); gps.stop(); S.trial = null; fix = sentFix = best = placing = null; trail = []; plan = sel = ''; scale = 0; changed(); centerMap(); toast(S.loc ? '元のデータに戻しました' : '元のデータに戻しました。上の「現在地」を選んでください'); }
 function renderTrial() {
   const t = S.trial;
-  $('trialOff').hidden = !!t; $('trialOn').hidden = !t; $('mapNote').hidden = !!t;
+  $('trialFold').hidden = !!t; $('trialOn').hidden = !t;
   if (!t) return;
   $('gpsText').textContent = gpsErr || (!t.geo ? '今いる場所を調べています。空の見える所だと早く決まります。' : !gps.on ? 'GPSは止まっています。' : fix ? `GPSが動いています。誤差は約${Math.round(fix.acc)}mです。` : 'GPSの返事を待っています。');
   const f = fix && gps.on && t.geo ? [['届いた回数', count + '回'], ['最後に届いた', `${Math.max(0, Math.round((Date.now() - fix.at) / 1000))}秒前`], ['歩いた長さ', `約${Math.round(walked)}m`], ['進む向き', fix.heading !== null && !Number.isNaN(fix.heading) && fix.speed > .5 ? `${M.compass(fix.heading)}（${Math.round(fix.heading)}度）` : '歩くと出ます']] : [];
@@ -486,14 +561,54 @@ $('gpsBtn').onclick = () => { if (gps.on) gps.stop(); else { gpsErr = ''; gps.st
 $('tiles').onchange = e => { S.trial.tiles = e.target.value; save(); render(); };
 
 // 地図
-function centerMap() { const h = here(), b = $('mapbox'), v = $('map').viewBox.baseVal; if (h && v.width) b.scrollLeft = (h.x - v.x) / v.width * b.scrollWidth - b.clientWidth / 2; }
-const zoom = k => { mapZoom = Math.min(5, Math.max(1, mapZoom * k)); renderMap(M.nowSec()); centerMap(); };
-$('zoomIn').onclick = () => zoom(1.4); $('zoomOut').onclick = () => zoom(1 / 1.4);
+function centerMap(to) {
+  if (S.view !== 'map') return;
+  const h = here(), b = $('mapbox'), all = venue.areas.filter(a => a.kind === 'hall');
+  const r = to || (h && { x0: h.x, x1: h.x, y0: h.y, y1: h.y }) || all.find(a => inHall(a.id).some(i => i.favoriteLevel === 3)) || all[0];
+  if (!r) return;
+  const c = r.x === undefined ? M.center(r) : r;
+  b.scrollTo({ left: px(c.x) - b.clientWidth / 2, top: py(c.y) - (b.clientHeight + 48) / 2, behavior: to && !still.matches ? 'smooth' : 'auto' });
+}
+$('zoomAll').onclick = () => { scale = allScale(); renderMap(M.nowSec()); centerMap(); };
+$('zoomMe').onclick = () => { if (!here()) { $('where').onclick(); return; } scale = 0; follow = true; renderMap(M.nowSec()); centerMap(); };
+// 2本の指で拡大・縮小。指の間の場所が動かないようにする
+const span = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+function zoomAt(k, cx, cy) {
+  const b = $('mapbox'), q = b.getBoundingClientRect(), old = K(), oldY = KY(), top = parseFloat($('map').style.marginTop) || 0;
+  const mx = (b.scrollLeft + cx - q.left - PAD + 12) / old, my = (b.scrollTop + cy - q.top - top - TOP) / oldY;
+  scale = Math.min(maxScale(), Math.max(allScale(), k));
+  renderMap(M.nowSec());
+  b.scrollLeft = mx * K() + PAD - 12 - (cx - q.left); b.scrollTop = my * KY() + TOP + (parseFloat($('map').style.marginTop) || 0) - (cy - q.top);
+}
+// つまんでいる間は絵を引き伸ばすだけにする（途中で描き直すと、指が触れていた部品が消えて操作が途切れる）
+$('mapbox').addEventListener('touchstart', e => {
+  follow = false;
+  const t = e.touches, q = $('map').getBoundingClientRect();
+  if (t.length !== 2) return;
+  const x = (t[0].clientX + t[1].clientX) / 2, y = (t[0].clientY + t[1].clientY) / 2;
+  pinch = { d: span(t), x, y, r: 1 };
+  $('map').style.transformOrigin = `${x - q.left}px ${y - q.top}px`;
+}, { passive: true });
+$('mapbox').addEventListener('touchmove', e => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault();
+  pinch.r = Math.min(maxScale() / K(), Math.max(allScale() / K(), span(e.touches) / pinch.d));
+  $('map').style.transform = `scale(${pinch.r})`;
+}, { passive: false });
+for (const n of ['touchend', 'touchcancel']) $('mapbox').addEventListener(n, () => {
+  if (!pinch) return;
+  const p = pinch; pinch = null;
+  $('map').style.transform = '';
+  if (p.r !== 1) zoomAt(K() * p.r, p.x, p.y);
+});
+$('mapbox').addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); zoomAt(K() * Math.exp(-e.deltaY / 200), e.clientX, e.clientY); }, { passive: false });
 $('placeCancel').onclick = () => { placing = null; render(); };
 function mapHit(e) {
   const g = e.target.closest('[data-hall]'); if (!g) return;
-  if (!placing) { openHall(g.dataset.hall); return; }
+  if (!placing) { pick(g.dataset.hall, false); return; }
+  if (ZONE[g.dataset.hall] && g.dataset.hall !== 'EV') return;
   const svg = $('map'), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  p.x = (p.x - PAD + 12) / K() + box0.x0; p.y = (p.y - TOP) / KY() + box0.y0;
   const id = String(placing.boothNumber), hall = g.dataset.hall, r = n => Math.round(n);
   S.booths = [...S.booths.filter(b => b.id !== id), { id, kind: 'booth', hall, x0: r(p.x - 5), y0: r(p.y - 5), x1: r(p.x + 5), y1: r(p.y + 5) }];
   placing = null; changed(); toast(`ブース${id}の場所を付けました（目安）`);
@@ -561,22 +676,21 @@ async function load() {
   if (v.status === 'fulfilled') venueBase = { booths: [], ...v.value };
   if (a.status === 'fulfilled') repo = M.checkData(a.value);
   if (a.status === 'rejected' || v.status === 'rejected') { log('データを読めませんでした'); toast('出演データを読めませんでした。電波のある所で一度開いてください'); }
-  combine(); rebuild(); render(); renderPill(); if (S.tab === 'map') centerMap();
+  combine(); rebuild(); render(); renderPill(); if (S.tab === 'home') centerMap();
 }
 
 // ---------------- 時計とレーダー ----------------
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 let drawn = 0;
 function frame(t) {
   requestAnimationFrame(frame);
-  if (S.tab !== 'radar' || document.hidden || t - drawn < (still.matches ? 1000 : 45)) return;
+  if (S.tab !== 'home' || S.view !== 'radar' || document.hidden || t - drawn < (still.matches ? 1000 : 45)) return;
   drawn = t;
   drawRadar($('radar'), { items, venue, here: here(), range: M.RANGES[S.range], theme: { ...DEFAULT_THEME, ...themeKeys() }, now: M.nowSec(), t: still.matches ? 0 : t });
 }
 requestAnimationFrame(frame);
-setInterval(() => { if (!document.hidden && !$('sheet').open && !$('picker').open && (S.tab === 'radar' || S.tab === 'map') && !placing) render(); }, 20000);
+setInterval(() => { if (!document.hidden && !$('sheet').open && !$('picker').open && S.tab === 'home' && !placing && !pinch) render(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); renderPill(); } });
-addEventListener('resize', () => { if (S.tab === 'map') renderMap(M.nowSec()); });
+addEventListener('resize', () => { if (S.tab === 'home' && S.view === 'map') renderMap(M.nowSec()); });
 
 if (S.trial?.geo) gps.start(); else S.trial = null;
 load();
@@ -586,6 +700,7 @@ async function checkOffline() {
   const say = s => { $('offNote').textContent = '電波なしで開く準備: ' + s; };
   say('確認中');
   try {
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => toast('新しい版が届きました', '開き直す', () => location.reload()), { once: true });
     await navigator.serviceWorker.register('sw.js');
     const sw = (await navigator.serviceWorker.ready).active, ch = new MessageChannel();
     const ok = await new Promise((yes, no) => { ch.port1.onmessage = e => yes(e.data.ready); setTimeout(() => no(new Error('返事がありません')), 20000); sw.postMessage('offline?', [ch.port2]); });

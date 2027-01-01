@@ -35,14 +35,14 @@ await ctx.addInitScript(() => {
 const page = await ctx.newPage(), errs = [];
 page.on('pageerror', e => errs.push(e.message)); page.on('console', m => m.type() === 'error' && errs.push(m.text()));
 const shot = async (n, full) => { await page.waitForTimeout(250); const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(over <= 0, `${n} 横にはみ出し ${over}`); if (out) await page.screenshot({ path: `${out}/${n}.png`, fullPage: !!full }); };
-const tab = t => page.click(`nav [data-t=${t}]`);
+const tab = async t => { const v = t === 'map' || t === 'radar'; await page.click(`nav [data-t=${v ? 'home' : t}]`); if (v) await page.click(`#view [data-v=${t}]`); if (t === 'watch') await page.evaluate(() => document.querySelectorAll('.fold').forEach(d => { d.open = true; })); };
 const synced = () => page.waitForFunction(() => document.querySelector('#pillText').textContent === 'StopWatch 反映済み', null, { timeout: 15000 });
 const seenOnWatch = async re => { const l = await cmd('S 1800000000'); return l.filter(x => re.test(x)); };
 let n = 0; const ok = s => console.log(`ok ${++n} ${s}`);
 
 await page.goto(url); await page.waitForSelector('#next li');
-await shot('01_first');
-await page.click('#where'); await shot('02_where'); await page.click('[data-h="4"]'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3600); await shot('03_radar');
+await shot('01_first', true);
+await page.click('#where'); await shot('02_where'); await page.click('#sheet [data-h="4"]'); await shot('03_map', true); await page.click('#zoomAll'); await shot('03_all'); await page.click('#zoomMe'); await tab('radar'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3600); await shot('03_radar');
 ok('現在地を選べる');
 await tab('watch'); await page.click('#connect'); await synced(); await shot('04_watch', true);
 assert.equal((await seenOnWatch(/^I/)).length, N); ok('つなぐだけで全員が本体に入る');
@@ -50,7 +50,7 @@ await tab('list'); await shot('05_list');
 await page.fill('#q', '808'); const c = await page.locator('#list li').count(); assert.equal(c, JSON.parse(await readFile(root + 'data/appearances.json')).appearances.filter(a => JSON.stringify([a.personName, a.boothName, a.boothNumber, a.hall, a.note]).includes('808')).length); await page.fill('#q', '');
 await page.click('#pickMode'); const nm = await page.textContent('#card b'); await shot('06_pick');
 const bx = await page.locator('#card').boundingBox(); await page.mouse.move(200, bx.y + 200); await page.mouse.down(); await page.mouse.move(200, bx.y + 60, { steps: 4 }); await page.mouse.up();
-assert.notEqual(await page.textContent('#card b'), nm); await page.click('#pickBody [data-x]'); await page.waitForTimeout(900); await synced(); ok('お気に入り選び・検索'); await tab('radar'); await page.click('#planDay [data-v="2027-01-16"]'); assert.ok(await page.locator('#next .head').count() >= 2); await shot('06b_plan', true); await page.click('#planDay [data-v=""]'); await tab('list'); ok('日ごとの回る順');
+assert.notEqual(await page.textContent('#card b'), nm); await page.click('#pickBody [data-x]'); await page.waitForTimeout(900); await synced(); ok('お気に入り選び・検索'); await tab('map'); assert.ok(await page.locator('#planDay').isHidden()); await tab('list'); ok('回る順は出ない');
 // 時間を直すと本体にも届く
 await page.click('#list li >> nth=0 >> .who'); await shot('07_detail');
 const name = await page.textContent('#sheet h3'); await page.click('[data-b=edit]');
@@ -59,17 +59,23 @@ await page.waitForTimeout(900); await synced(); assert.ok((await seenOnWatch(/\|
 // ブースの場所を付ける
 await page.click('#list li >> nth=0 >> .who'); if (await page.locator('[data-b=place]').count() === 0) { await page.click('[data-x]'); await page.fill('#q', '555'); await page.click('#list .who'); }
 await page.click('[data-b=place]'); await page.waitForTimeout(200);
-const before = await seenOnWatch(/^I/); await page.locator('[data-hall="5"] > rect').click({ position: { x: 14, y: 90 } }); await page.waitForTimeout(900); await synced(); await shot('09_map', true);
+const before = await seenOnWatch(/^I/); await page.locator('#map [data-hall="5"] > rect').click({ position: { x: 30, y: 120 } }); await page.waitForTimeout(900); await synced(); await shot('09_map', true);
 assert.notDeepEqual(await seenOnWatch(/^I/), before); ok('ブースの場所を付けると本体の位置が変わる');
-await page.click('[data-hall="1"] > rect'); await shot('10_hall'); await page.click('#hereBtn'); await page.waitForTimeout(900); await synced();
+await page.click('#rail [data-h="1"]'); await page.waitForTimeout(700); await shot('10_hall', true); await page.click('#rail [data-h="1"]'); await page.waitForTimeout(700); await page.click('#map [data-hall="1"] > rect'); assert.match(await page.textContent('#homeTitle'), /ホール1/); await page.click('#hereBtn'); await page.waitForTimeout(900); await synced();
 assert.equal(JSON.parse((await cmd('R'))[0].slice(2)).area, '1'); ok('地図から現在地を変えると本体も変わる');
+// 2本の指で拡大、さがす→地図で見る、「見た」の取り消し
+const mapW = () => page.evaluate(() => +document.querySelector('#map').getAttribute('width')), w0 = await mapW();
+const cdp = await ctx.newCDPSession(page), bb = await page.locator('#mapbox').boundingBox(), ty = bb.y + 200, two = (type, d) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: d ? [{ x: 195 - d, y: ty, id: 1 }, { x: 195 + d, y: ty, id: 2 }] : [] });
+await two('touchStart', 40); for (const d of [50, 65, 80]) await two('touchMove', d); await two('touchEnd', 0); const w1 = await mapW(); assert.ok(w1 > w0 * 1.5, `${w0} → ${w1}`); await shot('10b_zoom'); await page.click('#zoomMe'); ok('2本の指で地図を拡大できる');
+await tab('list'); await page.fill('#q', 'AUTOWAY'); await page.click('#list .who >> nth=0'); await page.click('[data-b=map]'); await page.waitForTimeout(800); assert.equal(await page.textContent('#homeTitle'), await page.evaluate(() => 'ホール11' + document.querySelectorAll('#next li').length + '人')); await shot('10c_find');
+await page.click('#next .tick >> nth=0'); assert.equal(await page.getAttribute('#next .tick >> nth=0', 'aria-pressed'), 'true'); await page.click('#toast button'); assert.equal(await page.getAttribute('#next .tick >> nth=0', 'aria-pressed'), 'false'); await page.waitForTimeout(900); await synced(); ok('さがした人を地図で見られる・「見た」を取り消せる');
 // 切れている間の変更が、つなぎ直しで届く
 await tab('list'); await page.fill('#q', ''); await page.evaluate(() => { window.far = true; dropWatch(); }); await page.click('#list .tick >> nth=0'); await page.waitForTimeout(500);
 assert.equal(await page.textContent('#pillText'), 'つなぎ直し中'); await page.evaluate(() => { window.far = false; }); await synced(); ok('切れても自動でつなぎ直して、間の変更を送る');
 // 本体の「ここに着いた」がスマホの現在地になる。送り返さない・古い通知では戻さない
 const whereIs = () => page.textContent('#whereName'), press = (t, id) => page.evaluate(s => window.press(s), `H ${t} ${id}`), sec = () => Math.floor(Date.now() / 1000), src = async () => JSON.parse((await cmd('R'))[0].slice(2));
 await page.waitForTimeout(1100); await press(sec(), '6'); await page.waitForTimeout(1200); assert.equal(await whereIs(), 'ホール6'); await synced(); assert.equal((await src()).locSrc, 'watch'); ok('本体で現在地を変えるとスマホも変わり、送り返さない');
-await page.waitForTimeout(1100); await page.click('#where'); await page.click('[data-h="2"]'); await press(sec() - 30, '7'); await page.waitForTimeout(1200); assert.equal(await whereIs(), 'ホール2'); await press(sec() + 9999, '7'); await page.waitForTimeout(300); assert.equal(await whereIs(), 'ホール2'); ok('古い通知や時計の合っていない通知では、スマホの現在地が戻らない');
+await page.waitForTimeout(1100); await page.click('#where'); await page.click('#sheet [data-h="2"]'); await press(sec() - 30, '7'); await page.waitForTimeout(1200); assert.equal(await whereIs(), 'ホール2'); await press(sec() + 9999, '7'); await page.waitForTimeout(300); assert.equal(await whereIs(), 'ホール2'); ok('古い通知や時計の合っていない通知では、スマホの現在地が戻らない');
 await page.waitForTimeout(1100); await page.evaluate(() => { window.far = true; dropWatch(); }); await press(sec(), '1'); await page.evaluate(() => { window.far = false; }); await synced(); assert.equal(await whereIs(), 'ホール1'); assert.equal((await src()).area, '1'); ok('切れている間に本体で変えた現在地も、つなぎ直すと合う');
 // 送っている最中に本体で押しても、送信は失敗にならない
 await page.waitForTimeout(1100); await tab('watch'); await page.click('#resend'); await press(sec(), '3'); await synced(); await page.waitForTimeout(300); assert.equal(await whereIs(), 'ホール3'); await press(sec() + 2, '1'); await page.waitForTimeout(300); await synced(); ok('送信と重なっても取り違えない');
@@ -86,7 +92,7 @@ await ctx.route('https://tile.openstreetmap.org/**', r => r.fulfill({ contentTyp
 const at0 = { latitude: 35.5, longitude: 139.5 }, go = (x, y, accuracy = 8) => ctx.setGeolocation({ latitude: at0.latitude - y / 111320, longitude: at0.longitude + x / (111320 * Math.cos(35.5 * Math.PI / 180)), accuracy });
 const area = async () => JSON.parse((await cmd('R'))[0].slice(2)).area, until = async (f, v, m) => { for (let i = 0; i < 40; i++) { if (await f() === v) return; await page.waitForTimeout(250); } assert.equal(await f(), v, m); };
 const real0 = await page.evaluate(() => { const s = JSON.parse(localStorage['autosalon-radar.v1']); return JSON.stringify([s.my, s.loc, s.booths, s.added]); });
-await tab('map'); await shot('15_trial_off', true); await page.click('#trialStart'); await page.waitForTimeout(400); assert.match(await page.textContent('#gpsText'), /許可されていません/); await page.click('#trialEnd'); ok('位置情報を許可しないと、理由が出て元に戻せる');
+await tab('watch'); await shot('15_trial_off', true); await page.click('#trialStart'); await page.waitForTimeout(400); assert.match(await page.textContent('#gpsText'), /許可されていません/); await page.click('#trialEnd'); await tab('watch'); ok('位置情報を許可しないと、理由が出て元に戻せる');
 await ctx.grantPermissions(['geolocation']); await go(0, 0, 60); const t0 = Date.now(); await page.click('#trialStart'); await until(area, '25', '始めた場所'); assert.ok(Date.now() - t0 > 7000); await synced(); assert.equal((await seenOnWatch(/^I/)).length, 6); ok('粗い位置が1回だけでも、少し待って仮の地図が始まり本体に入る');
 await go(-70, 0); await page.waitForTimeout(4200); await go(-90, 25); await until(area, '24', '西へ歩く'); await go(-60, 80); await page.waitForTimeout(4200); await go(-60, 100); await until(area, '27', '南へ歩く'); await synced(); assert.match(await page.textContent('#whereName'), /仮エリア27/); await shot('16_trial', true); ok('歩くと本体の現在地も変わる');
 await page.selectOption('#tiles', '1'); await page.waitForTimeout(500); assert.ok(await page.locator('#map image').count() > 0); await shot('17_trial_tiles', true); await tab('radar'); await page.click('#ranges [data-i="3"]'); await page.waitForTimeout(500); await shot('18_trial_radar', true);
