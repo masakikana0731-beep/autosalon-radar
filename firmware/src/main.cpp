@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.6.3";
+const char* FW_VERSION = "0.6.4";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -305,7 +305,10 @@ static void loadDemo() {
     items.push_back(it);
   }
   placeItems(items, venue);
-  if (!loc.valid) setLocationArea("4", LocSrc::Manual);
+  if (!loc.valid) {  // デモ表示用の仮の現在地（本体やスマホで決めたものではないので、元は none・時刻0）
+    setLocationArea("4", LocSrc::None);
+    loc.updatedAt = 0;
+  }
 }
 
 // データを受け直すと id が振り直されることがあるので、同じ人かどうかは名前・ブース・日時で見る
@@ -346,6 +349,7 @@ static void applyItems(std::vector<Item>&& fresh) {
     }
     saveSettings();
   }
+  if (demoMode && loc.src == LocSrc::None) loc.valid = false;  // デモ用の仮の現在地は本物のデータでは使わない
   demoMode = false;
 }
 
@@ -773,6 +777,7 @@ static void handleInput() {
 
 // ---------------- setup / loop ----------------
 void setup() {
+  Serial.setRxBufferSize(64 * 1024);  // USBシリアルで大きなJSON（出演100件超で約40KB）を送っても欠けないように
   auto cfg = M5.config();
   cfg.serial_baudrate = 115200;
   cfg.internal_imu = true;
@@ -852,7 +857,7 @@ void loop() {
   }
 
   if (!displayOn) {
-    delay(40);  // 消灯中は描画しない（BLE受信と通知は続ける）
+    for (int i = 0; i < 8; i++) { serialTick(); delay(5); }  // 消灯中は描画しない（BLE受信と通知は続け、シリアルはこまめに読む）
     return;
   }
 
