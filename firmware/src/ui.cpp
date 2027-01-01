@@ -281,6 +281,8 @@ static void shadePanel(int x0, int y0, int x1, int y1, int r, float k) {
 static void aaPoly(const float* px, const float* py, int n, C3 c, float alpha = 1) {
   float minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
   for (int i = 0; i < n; i++) { minx = min(minx, px[i]); maxx = max(maxx, px[i]); miny = min(miny, py[i]); maxy = max(maxy, py[i]); }
+  minx = max(minx, 0.0f); miny = max(miny, 0.0f); maxx = min(maxx, (float)(PW - 1)); maxy = min(maxy, (float)(PH - 1));  // 画面の外は数えない
+  if (minx > maxx || miny > maxy) return;
   markDirty(floorf(minx), floorf(miny), ceilf(maxx), ceilf(maxy));
   for (int y = floorf(miny); y <= ceilf(maxy); y++)
     for (int x = floorf(minx); x <= ceilf(maxx); x++) {
@@ -901,7 +903,7 @@ static void drawVenue(M5Canvas& g, float range) {
     if (r.kind != "hall") continue;
     float px[4], py[4];
     rectPoly(r, px, py);
-    if (r.id == loc.areaId) aaPoly(px, py, 4, fillHere, 0.28f);  // 今いるホールは薄く塗る
+    if (r.id == loc.areaId) fillPolyFlat(px, py, 4, fillHere, 0.28f);  // 縁は下の線で描くので中は平塗り（近い距離で画面より大きくなっても軽い）  // 今いるホールは薄く塗る
     float a = r.tentative ? 0.45f : 0.8f;                        // 位置が仮置きのホールは薄く
     for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.6f, edge, a);
   }
