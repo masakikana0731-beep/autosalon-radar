@@ -21,7 +21,7 @@
 #include "venue_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.6.2";
+const char* FW_VERSION = "0.6.3";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -308,18 +308,43 @@ static void loadDemo() {
   if (!loc.valid) setLocationArea("4", LocSrc::Manual);
 }
 
+// データを受け直すと id が振り直されることがあるので、同じ人かどうかは名前・ブース・日時で見る
+static bool samePerson(const Item& a, const Item& b) { return a.name == b.name && a.booth == b.booth; }
+static bool sameSlot(const Item& a, const Item& b) { return samePerson(a, b) && a.date == b.date && a.start == b.start; }
+
 static void applyItems(std::vector<Item>&& fresh) {
-  // 同じidの通知済みフラグは引き継ぐ（再受信で二重に鳴らさない）
+  // 同じ人・同じ出番の通知済みフラグは引き継ぐ（再受信で二重に鳴らさない）
   for (auto& n : fresh)
     for (auto& o : items)
-      if (o.id == n.id && o.startEpoch == n.startEpoch) { n.notified = o.notified; break; }
+      if (sameSlot(o, n) && o.startEpoch == n.startEpoch) { n.notified = o.notified; break; }
+  // 追いかけ中の人を、受け直したデータの中で探し直す（同じ出番→同じ人で1件だけ、の順）
+  bool boot = items.empty();
+  bool hadTrack = false;
+  Item tracked;
+  if (trackId >= 0 && !demoMode)
+    for (auto& o : items) if (o.id == trackId) { tracked = o; hadTrack = true; break; }
   popupIdx.clear();  // 番号が変わるので吹き出しは閉じる（古い番号で範囲外を読まないように）
   items = std::move(fresh);
   placeItems(items, venue);
-  if (trackId >= 0) {  // 追いかけ中の人がいなくなったら解除
-    bool found = false;
-    for (auto& it : items) if (it.id == trackId) { found = true; break; }
-    if (!found) { trackId = -1; toast("追いかけ中の人がデータからいなくなったので解除", 3000); }
+  if (trackId >= 0) {
+    int found = -1;
+    if (hadTrack) {
+      for (auto& it : items) if (sameSlot(it, tracked)) { found = it.id; break; }
+      if (found < 0) {
+        int n = 0;
+        for (auto& it : items) if (samePerson(it, tracked)) { found = it.id; n++; }
+        if (n != 1) found = -1;  // 同じ人が複数回出るのにどの回か分からないときは解除
+      }
+    }
+    if (boot)  // 起動時: 保存した出演データと保存した trackId は対応しているので id のまま使う
+      for (auto& it : items) if (it.id == trackId) { found = it.id; break; }
+    if (found >= 0) trackId = found;
+    else {
+      // 前のデータに見つからない（デモ表示中に追いかけていた等）ときは、解除する
+      trackId = -1;
+      toast("追いかけ中の人が見つからないので解除", 3000);
+    }
+    saveSettings();
   }
   demoMode = false;
 }
