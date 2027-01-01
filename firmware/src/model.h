@@ -17,7 +17,7 @@ struct Rect {
 };
 
 struct Venue {
-  float northDeg = 0;     // 地図の上から真北までの角度（時計回り）
+  float northDeg = 0;     // 地図の上方向が向いている方位（真北から時計回りの度）。例: 地図の上が北東なら45
   bool hasGeo = false;    // GPS補助に使う原点の緯度経度があるか
   double lat0 = 0, lng0 = 0;
   std::vector<Rect> areas;   // ホール・まとまり
