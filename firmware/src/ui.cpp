@@ -543,7 +543,10 @@ static void beginFrame(M5Canvas& g, bool radar) {
     if (key != radarKey) {
       memcpy(radarLayer->getBuffer(), baseLayer->getBuffer(), (size_t)g.width() * g.height() * 2);
       bindTarget(*radarLayer);
+      uint32_t tb0 = micros();
       drawVenue(*radarLayer, range);
+      radarBuildUs = micros() - tb0;
+      radarBuilds++;
       radarKey = key;
       layerChanged = true;
     }
@@ -921,6 +924,7 @@ static void drawVenue(M5Canvas& g, float range) {
 }
 
 String radarProfile;
+uint32_t radarBuildUs = 0, radarBuilds = 0;  // 地図・会場の層を描き直した時間と回数（ログ用）
 
 // ---------------- レーダー画面 ----------------
 void drawRadar(M5Canvas& g, int64_t now) {
