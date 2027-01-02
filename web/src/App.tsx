@@ -5,7 +5,6 @@ import {
   useState,
   type CSSProperties,
   type FormEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -48,7 +47,9 @@ X,
 import { api, type Item } from "./api";
 import { symbol } from "../radar.js";
 import { toAF } from "../venue3d.js";
-import { M_PER_UNIT, Slot, VenueBase, hallRect, toMap, toVenue, useCore } from "./stage";
+import type { MapBooth } from "../map3d.js";
+import { PlanMap, type PlanMapHandle, type PlanPin } from "./planmap";
+import { Slot, useCore } from "./stage";
 import { core } from "../app.js";
 
 type Status = Item["status"];
@@ -827,70 +828,26 @@ interface BoothGroup {
   hasUnconfirmed: boolean;
 }
 
-// 座標は data/venue.json から作る（stage.tsx）。上がホール9〜11、下がホール1〜8で、
-// ホール1が左、8が右。3D地図・StopWatchと同じ向き。
-const MAP_W = 1200;
-const MAP_H = 1000;
-
+// 地図の上の位置は、3D地図・StopWatchと同じ data/venue.json の座標(m)で持つ。
+// 上がホール9〜11、下がホール1〜8で、ホール1が左、8が右。
 type MapZoom = "all" | "halls18" | "halls911" | "stage";
-const MAP_CROPS: Record<MapZoom, { x: number; y: number; w: number; h: number; label: string }> = {
-  all: { x: 0, y: 0, w: 1200, h: 1000, label: "全体" },
-  halls18: { x: 110, y: 700, w: 980, h: 300, label: "ホール1〜8" },
-  halls911: { x: 330, y: 10, w: 340, h: 400, label: "9〜11" },
-  stage: { x: 350, y: 510, w: 290, h: 220, label: "ステージ" },
+const MAP_CROPS: Record<MapZoom, { box: [number, number, number, number]; label: string }> = {
+  all: { box: [-20, -405, 536, 122], label: "全体" },
+  halls18: { box: [-8, -14, 524, 126], label: "ホール1〜8" },
+  halls911: { box: [140, -405, 260, -194], label: "9〜11" },
+  stage: { box: [122, -134, 275, -13], label: "ステージ" },
 };
-
-// --- Free zoom / pan view -------------------------------------------------
-// The visible map area is x 0-1200, y 0-1000 of the official SVG (the
-// legend at x 1200-1500 is clipped out). A view is a scale plus the map
-// coordinates at the container's top-left corner, so it survives resizes
-// and preset crops are just canned views.
-const MAP_VIEW_W = 1200;
-const MAP_VIEW_H = 1000;
-const MAP_MIN_SCALE = 1;
-const MAP_MAX_SCALE = 7;
-
-interface MapView {
-  scale: number;
-  vx: number; // map x at the container's left edge
-  vy: number; // map y at the container's top edge
-}
-
-function clampMapView(view: MapView): MapView {
-  const scale = Math.min(MAP_MAX_SCALE, Math.max(MAP_MIN_SCALE, view.scale));
-  return {
-    scale,
-    vx: Math.min(MAP_VIEW_W - MAP_VIEW_W / scale, Math.max(0, view.vx)),
-    vy: Math.min(MAP_VIEW_H - MAP_VIEW_H / scale, Math.max(0, view.vy)),
-  };
-}
-
-function viewForCrop(crop: { x: number; y: number; w: number; h: number }): MapView {
-  const scale = Math.min(MAP_VIEW_W / crop.w, MAP_VIEW_H / crop.h);
-  return clampMapView({
-    scale,
-    vx: crop.x + crop.w / 2 - MAP_VIEW_W / scale / 2,
-    vy: crop.y + crop.h / 2 - MAP_VIEW_H / scale / 2,
-  });
-}
-
-function viewCenteredOn(mx: number, my: number, scale: number): MapView {
-  return clampMapView({
-    scale,
-    vx: mx - MAP_VIEW_W / scale / 2,
-    vy: my - MAP_VIEW_H / scale / 2,
-  });
-}
 
 // --- GPS position on the schematic map ------------------------------------
 // venue.json と同じ基準（ホール1〜8の建物の中心と向き）で、緯度経度を会場図の位置にする。
 const METERS_PER_DEG_LAT = 110_940;
 const METERS_PER_DEG_LNG = 90_400; // at Makuhari's latitude
 
-function geoToMapPoint(lat: number, lng: number): { x: number; y: number } {
+function geoToVenue(lat: number, lng: number): { x: number; y: number } {
   const [a, f] = toAF([lng, lat]);
-  return toMap(a + 258, 56.25 - f);
+  return { x: a + 258, y: 56.25 - f };
 }
+const inVenue = (p: { x: number; y: number }) => p.x >= -80 && p.x <= 600 && p.y >= -440 && p.y <= 180;
 
 // Hall coordinates (OpenStreetMap) for the "nearest hall" readout and
 // the distance-to-venue figure when the user is outside the map.
@@ -1023,18 +980,19 @@ function hashText(text: string): number {
 const groupHallId = (group: BoothGroup) =>
   group.venue === "mainStage" ? "EV" : group.hallNumber != null ? String(group.hallNumber) : "";
 
-function pinPosition(group: BoothGroup): { left: number; top: number } | null {
-  const hallId = groupHallId(group);
-  const rect = hallId ? hallRect(hallId) : undefined;
+const ownBooth = (group: BoothGroup) =>
+  core.venue().booths.find((b) => b.id === group.boothNumber && b.hall === groupHallId(group));
+
+function pinPosition(group: BoothGroup): { x: number; y: number } | null {
+  const rect = core.venue().areas.find((a) => a.id === groupHallId(group));
   if (!rect) return null;
+  const w = rect.x1 - rect.x0;
+  const h = rect.y1 - rect.y0;
   // 地図に場所を付けたブースは、その場所に立てる
-  const own = core.venue().booths.find((b) => b.id === group.boothNumber && b.hall === hallId);
-  if (own) {
-    const p = toMap((own.x0 + own.x1) / 2, (own.y0 + own.y1) / 2);
-    return { left: (p.x / MAP_W) * 100, top: (p.y / MAP_H) * 100 };
-  }
-  const cols = Math.min(8, Math.max(3, Math.round(rect.w / 26)));
-  const rows = Math.min(8, Math.max(3, Math.round(rect.h / 26)));
+  const own = ownBooth(group);
+  if (own) return { x: (own.x0 + own.x1) / 2, y: (own.y0 + own.y1) / 2 };
+  const cols = Math.min(8, Math.max(3, Math.round(w / 14.56)));
+  const rows = Math.min(8, Math.max(3, Math.round(h / 14.56)));
   const cells = cols * rows;
   const boothDigits = Number(group.boothNumber?.replace(/\D/g, "") ?? "");
   const seq =
@@ -1057,9 +1015,36 @@ function pinPosition(group: BoothGroup): { left: number; top: number } | null {
   const fx = 0.9 - 0.8 * ((col + 0.5 + jx) / cols);
   const fy = 0.9 - 0.8 * ((row + 0.5 + jy) / rows);
   return {
-    left: ((rect.x + rect.w * Math.min(0.92, Math.max(0.08, fx))) / MAP_W) * 100,
-    top: ((rect.y + rect.h * Math.min(0.92, Math.max(0.08, fy))) / MAP_H) * 100,
+    x: rect.x0 + w * Math.min(0.92, Math.max(0.08, fx)),
+    y: rect.y0 + h * Math.min(0.92, Math.max(0.08, fy)),
   };
+}
+
+// 地図に描くブースの四角。公式の会場マップから測った場所はまだないので、
+// 番号から割り出した目安（またはスマホで付けた目安）として点線で描く。
+const ROUGH_HALF = 4;
+function mapBooths(groups: BoothGroup[]): MapBooth[] {
+  return groups.flatMap((group) => {
+    const pos = pinPosition(group);
+    if (!pos || !group.boothNumber || groupHallId(group) === "EV") return [];
+    const r = ownBooth(group) ?? {
+      x0: pos.x - ROUGH_HALF,
+      y0: pos.y - ROUGH_HALF,
+      x1: pos.x + ROUGH_HALF,
+      y1: pos.y + ROUGH_HALF,
+    };
+    return [
+      {
+        id: group.boothNumber,
+        hall: groupHallId(group),
+        r: { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 },
+        lv: group.maxLevel,
+        people: true,
+        name: group.boothName,
+        rough: true,
+      },
+    ];
+  });
 }
 
 interface FormState {
@@ -3870,24 +3855,10 @@ function VenueMap({
     setDetailOpen(false);
     onSelect(key);
   };
-  const [view, setView] = useState<MapView>(() => viewForCrop(MAP_CROPS.all));
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const mapRef = useRef<HTMLDivElement | null>(null);
-  const [containerW, setContainerW] = useState(0);
-  const containerWRef = useRef(0);
-  useEffect(() => {
-    const el = mapRef.current;
-    if (!el) return;
-    const update = () => {
-      containerWRef.current = el.clientWidth;
-      setContainerW(el.clientWidth);
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const planRef = useRef<PlanMapHandle | null>(null);
+  const [near, setNear] = useState(false);
+  const [ground, setGround] = useState(() => core.ground() || "map");
+  const theme = document.documentElement.dataset.theme ?? "a";
 
   // GPS: started only from the button (permission prompt), watched until
   // stopped or the map unmounts. Follow mode re-centers on every fix;
@@ -3899,15 +3870,12 @@ function VenueMap({
   const watchIdRef = useRef<number | null>(null);
   const gpsFixRef = useRef<GpsFix | null>(null);
 
-  const centerOnFix = (fix: GpsFix, scale?: number) => {
-    const point = geoToMapPoint(fix.lat, fix.lng);
+  const centerOnFix = (fix: GpsFix) => {
     // Outside the venue the marker is not on the map; do not yank the
     // view to a corner for a fix that cannot be shown.
-    if (point.x < 0 || point.x > MAP_VIEW_W || point.y < 0 || point.y > MAP_VIEW_H) return;
+    if (!inVenue(geoToVenue(fix.lat, fix.lng))) return;
     setPreset(null);
-    setView((current) =>
-      viewCenteredOn(point.x, point.y, scale ?? Math.max(current.scale, 2.2)),
-    );
+    planRef.current?.center(fix.lat, fix.lng, 17.3);
   };
 
   const stopGps = () => {
@@ -3981,206 +3949,7 @@ function VenueMap({
   const applyPreset = (value: MapZoom) => {
     setPreset(value);
     setFollow(false);
-    setView(viewForCrop(MAP_CROPS[value]));
-  };
-
-  const resetView = () => applyPreset("all");
-
-  // Zoom around a screen point (px from the container's top-left),
-  // keeping the map point under it fixed.
-  const zoomAt = (factor: number, focalX: number, focalY: number) => {
-    const width = containerWRef.current;
-    if (!width) return;
-    const current = viewRef.current;
-    const pxPerUnit = (current.scale * width) / MAP_VIEW_W;
-    const mx = current.vx + focalX / pxPerUnit;
-    const my = current.vy + focalY / pxPerUnit;
-    const next = clampMapView({ ...current, scale: current.scale * factor });
-    const nextPxPerUnit = (next.scale * width) / MAP_VIEW_W;
-    setView(
-      clampMapView({
-        scale: next.scale,
-        vx: mx - focalX / nextPxPerUnit,
-        vy: my - focalY / nextPxPerUnit,
-      }),
-    );
-    setPreset(null);
-  };
-
-  const zoomByButton = (factor: number) => {
-    const width = containerWRef.current;
-    if (!width) return;
-    zoomAt(factor, width / 2, (width * MAP_VIEW_H) / MAP_VIEW_W / 2);
-    if (followRef.current && gpsFixRef.current) {
-      const fix = gpsFixRef.current;
-      setView((current) => {
-        const point = geoToMapPoint(fix.lat, fix.lng);
-        if (point.x < 0 || point.x > MAP_VIEW_W || point.y < 0 || point.y > MAP_VIEW_H)
-          return current;
-        return viewCenteredOn(point.x, point.y, current.scale);
-      });
-    }
-  };
-
-  // Wheel zoom (non-passive so the page does not scroll while zooming).
-  useEffect(() => {
-    const el = mapRef.current;
-    if (!el) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const rect = el.getBoundingClientRect();
-      setFollow(false);
-      zoomAt(
-        Math.exp(-event.deltaY * 0.0016),
-        event.clientX - rect.left,
-        event.clientY - rect.top,
-      );
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-    // zoomAt reads refs only, so one listener for the map's lifetime.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Drag pan + pinch zoom via pointer events. Moves are tracked on the
-  // window (no pointer capture) so a plain tap on a pin still clicks it;
-  // a real drag suppresses the click that follows.
-  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
-  const gestureRef = useRef<{
-    startView: MapView;
-    startPoints: { x: number; y: number }[];
-    moved: boolean;
-  } | null>(null);
-  const suppressClickRef = useRef(false);
-
-  const beginGesture = () => {
-    gestureRef.current = {
-      startView: viewRef.current,
-      startPoints: [...pointersRef.current.values()],
-      moved: false,
-    };
-  };
-
-  const onMapPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("[data-map-control]")) return;
-    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    beginGesture();
-  };
-
-  useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      const pointers = pointersRef.current;
-      if (!pointers.has(event.pointerId)) return;
-      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      const gesture = gestureRef.current;
-      const width = containerWRef.current;
-      const el = mapRef.current;
-      if (!gesture || !width || !el) return;
-      const points = [...pointers.values()];
-      const start = gesture.startPoints;
-      const startView = gesture.startView;
-      const pxPerUnit = (startView.scale * width) / MAP_VIEW_W;
-      if (points.length === 1 && start.length === 1) {
-        const dx = (points[0]?.x ?? 0) - (start[0]?.x ?? 0);
-        const dy = (points[0]?.y ?? 0) - (start[0]?.y ?? 0);
-        if (!gesture.moved && Math.hypot(dx, dy) < 6) return;
-        gesture.moved = true;
-        suppressClickRef.current = true;
-        setFollow(false);
-        setPreset(null);
-        setView(
-          clampMapView({
-            scale: startView.scale,
-            vx: startView.vx - dx / pxPerUnit,
-            vy: startView.vy - dy / pxPerUnit,
-          }),
-        );
-      } else if (points.length >= 2 && start.length >= 2) {
-        const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
-          Math.hypot(a.x - b.x, a.y - b.y);
-        const startDist = dist(start[0] ?? { x: 0, y: 0 }, start[1] ?? { x: 0, y: 0 });
-        if (startDist === 0) return;
-        const center = {
-          x: ((points[0]?.x ?? 0) + (points[1]?.x ?? 0)) / 2,
-          y: ((points[0]?.y ?? 0) + (points[1]?.y ?? 0)) / 2,
-        };
-        const startCenter = {
-          x: ((start[0]?.x ?? 0) + (start[1]?.x ?? 0)) / 2,
-          y: ((start[0]?.y ?? 0) + (start[1]?.y ?? 0)) / 2,
-        };
-        if (
-          !gesture.moved &&
-          Math.abs(dist(points[0] ?? center, points[1] ?? center) - startDist) < 6 &&
-          Math.hypot(center.x - startCenter.x, center.y - startCenter.y) < 6
-        ) {
-          return;
-        }
-        gesture.moved = true;
-        suppressClickRef.current = true;
-        setFollow(false);
-        setPreset(null);
-        const rect = el.getBoundingClientRect();
-        const nextScale = clampMapView({
-          ...startView,
-          scale: (startView.scale * dist(points[0] ?? center, points[1] ?? center)) / startDist,
-        }).scale;
-        const mx = startView.vx + (startCenter.x - rect.left) / pxPerUnit;
-        const my = startView.vy + (startCenter.y - rect.top) / pxPerUnit;
-        const nextPxPerUnit = (nextScale * width) / MAP_VIEW_W;
-        setView(
-          clampMapView({
-            scale: nextScale,
-            vx: mx - (center.x - rect.left) / nextPxPerUnit,
-            vy: my - (center.y - rect.top) / nextPxPerUnit,
-          }),
-        );
-      }
-    };
-    const onUp = (event: PointerEvent) => {
-      if (!pointersRef.current.delete(event.pointerId)) return;
-      if (pointersRef.current.size > 0) {
-        // One finger lifted mid-pinch: restart from the remaining point
-        // so the map does not jump.
-        beginGesture();
-      } else {
-        gestureRef.current = null;
-        if (suppressClickRef.current) {
-          setTimeout(() => {
-            suppressClickRef.current = false;
-          }, 120);
-        }
-      }
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-    };
-    // Handlers read refs and setState only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const onMapKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const step = 120 / viewRef.current.scale;
-    const pan = (dx: number, dy: number) => {
-      setFollow(false);
-      setPreset(null);
-      setView((current) =>
-        clampMapView({ ...current, vx: current.vx + dx, vy: current.vy + dy }),
-      );
-    };
-    if (event.key === "ArrowLeft") pan(-step, 0);
-    else if (event.key === "ArrowRight") pan(step, 0);
-    else if (event.key === "ArrowUp") pan(0, -step);
-    else if (event.key === "ArrowDown") pan(0, step);
-    else if (event.key === "+" || event.key === "=") zoomByButton(1.35);
-    else if (event.key === "-") zoomByButton(1 / 1.35);
-    else if (event.key === "0") resetView();
-    else return;
-    event.preventDefault();
+    planRef.current?.fit(...MAP_CROPS[value].box);
   };
 
   // Reference moment for beacon shapes: real now on an event day,
@@ -4191,23 +3960,6 @@ function VenueMap({
   // assignDummyGroups). Stored data is never touched.
   const [dummyMode, setDummyMode] = useState(false);
   const [dummyPlaying, setDummyPlaying] = useState(false);
-  // Radar mode: dark sweep beam around the GPS position (venue center
-  // without a fix); beacons flash as the beam passes and the nearest
-  // reactions are listed. The toggle is remembered like the theme.
-  const [radarMode, setRadarMode] = useState(() => {
-    try {
-      return window.localStorage.getItem("autosalon2027-radar") === "1";
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("autosalon2027-radar", radarMode ? "1" : "0");
-    } catch {
-      // 保存できなくても切り替え自体は効く。
-    }
-  }, [radarMode]);
   useEffect(() => {
     if (!dummyMode || !dummyPlaying) return;
     const t = setInterval(() => {
@@ -4298,102 +4050,53 @@ function VenueMap({
     : null;
 
   const pins = visiblePlaced.flatMap(({ group, beacon }) => {
-    if (group.venue == null) return [];
-    const pos = pinPosition(group);
-    if (!pos) return [];
-    // Hide pins outside the current view so they are not focusable
-    // while invisible (small margin for the pin's own radius).
-    const px = (pos.left / 100) * MAP_W;
-    const py = (pos.top / 100) * MAP_H;
-    const margin = 70 / view.scale;
-    if (
-      px < view.vx - margin ||
-      px > view.vx + MAP_VIEW_W / view.scale + margin ||
-      py < view.vy - margin ||
-      py > view.vy + MAP_VIEW_H / view.scale + margin
-    )
-      return [];
-    return [{ group, pos, beacon, urgency: beacon.urgency }];
+    const pos = group.venue == null ? null : pinPosition(group);
+    return pos ? [{ group, pos, beacon }] : [];
   });
+  const venueNow = core.venue();
+  const booths = useMemo(
+    () => mapBooths(placedGroups),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [placedGroups, venueNow],
+  );
 
   // The tapped beacon also gets a small name/timing label chip next to
-  // it on the map (the same minimal info as the bottom popup), so
-  // the answer is visible at the tap point without covering the map.
-  // Flip/clamp by where the pin falls in the current view so the chip
-  // is not clipped by the map edge.
+  // it on the map, flipped/shifted by where the pin falls in the current
+  // view so the chip is not clipped by the map edge.
   const selectedPin = selectedGroup
     ? pins.find((pin) => pin.group.key === selectedGroup.key)
     : undefined;
-  const chipScreen = selectedPin
-    ? {
-        x:
-          ((selectedPin.pos.left / 100) * MAP_W - view.vx) /
-          (MAP_VIEW_W / view.scale),
-        y:
-          ((selectedPin.pos.top / 100) * MAP_H - view.vy) /
-          (MAP_VIEW_H / view.scale),
-      }
-    : null;
-  const chipBelow = chipScreen != null && chipScreen.y < 0.24;
-  const chipShiftX =
-    chipScreen == null ? "-50%" : chipScreen.x < 0.22 ? "-12%" : chipScreen.x > 0.78 ? "-88%" : "-50%";
+  const chipAt = selectedPin && planRef.current?.at(selectedPin.pos.x, selectedPin.pos.y);
+  const chipBelow = chipAt != null && chipAt.y < 0.24;
+  const chipShift = !chipAt ? 50 : chipAt.x < 0.22 ? 12 : chipAt.x > 0.78 ? 88 : 50;
 
   const gpsFix = gps.kind === "active" ? gps.fix : null;
-  const gpsPoint = gpsFix ? geoToMapPoint(gpsFix.lat, gpsFix.lng) : null;
-  const gpsInMap =
-    gpsPoint != null &&
-    gpsPoint.x >= 0 &&
-    gpsPoint.x <= MAP_VIEW_W &&
-    gpsPoint.y >= 0 &&
-    gpsPoint.y <= MAP_VIEW_H;
-  const gpsInView =
-    gpsPoint != null &&
-    gpsPoint.x >= view.vx &&
-    gpsPoint.x <= view.vx + MAP_VIEW_W / view.scale &&
-    gpsPoint.y >= view.vy &&
-    gpsPoint.y <= view.vy + MAP_VIEW_H / view.scale;
+  const gpsPoint = gpsFix ? geoToVenue(gpsFix.lat, gpsFix.lng) : null;
+  const gpsInMap = gpsPoint != null && inVenue(gpsPoint);
+  const gpsAt = gpsPoint && planRef.current?.at(gpsPoint.x, gpsPoint.y);
+  const gpsInView = !gpsAt || (gpsAt.x >= 0 && gpsAt.x <= 1 && gpsAt.y >= 0 && gpsAt.y <= 1);
   const nearestHall =
     gpsFix != null
       ? HALL_GEO.map((hall) => ({ ...hall, distance: distanceMeters(gpsFix, hall) })).sort(
           (a, b) => a.distance - b.distance,
         )[0]
       : undefined;
-  // Accuracy circle diameter in SVG units (M_PER_UNIT m per unit on the
-  // schematic), capped so a very rough fix does not flood the map.
-  const accuracyDiameterUnits = gpsFix
-    ? Math.min(1400, (gpsFix.accuracy * 2) / M_PER_UNIT)
-    : 0;
-
-  // Radar sweep center: the GPS position when it lands on the map,
-  // otherwise the venue center. Ring radii use the schematic scale
-  // (M_PER_UNIT m per map unit), so distances are rough by design.
-  const radarCenter =
-    gpsPoint && gpsInMap ? gpsPoint : { x: MAP_VIEW_W / 2, y: MAP_VIEW_H / 2 };
-  const RADAR_PERIOD_S = 4;
-  // Flash phase for a beacon: it lights when the clockwise sweep,
-  // starting from the top, reaches the beacon's angle around the center.
-  const radarDelay = (pos: { left: number; top: number }) => {
-    const dx = (pos.left / 100) * MAP_W - radarCenter.x;
-    const dy = (pos.top / 100) * MAP_H - radarCenter.y;
-    const fraction = ((Math.atan2(dx, -dy) / (2 * Math.PI)) % 1 + 1) % 1;
-    return `${(-(1 - fraction) * RADAR_PERIOD_S).toFixed(2)}s`;
-  };
-  // Nearest reactions for radar mode: live/approaching first, then
+  // Nearest reactions: live/approaching first, then
   // favorites, then the rest, each by rough distance from the fix.
   const nearestReactions =
-    radarMode && gpsFix && gpsPoint && gpsInMap
+    gpsPoint && gpsInMap
       ? pins
           .filter(({ beacon }) => beacon.mode !== "done")
           .map(({ group, pos, beacon }) => {
-            const dx = (pos.left / 100) * MAP_W - gpsPoint.x;
-            const dy = (pos.top / 100) * MAP_H - gpsPoint.y;
+            const dx = pos.x - gpsPoint.x;
+            const dy = pos.y - gpsPoint.y;
             const rank =
               beacon.mode === "prominent" ? 0 : beacon.mode === "dot" ? 1 : 2;
             return {
               group,
               beacon,
               rank,
-              meters: Math.hypot(dx, dy) * M_PER_UNIT,
+              meters: Math.hypot(dx, dy),
               angleDeg: (Math.atan2(dy, dx) * 180) / Math.PI,
             };
           })
@@ -4406,153 +4109,7 @@ function VenueMap({
     return dirs[index] ?? "右";
   };
 
-  return (
-    <section aria-label="会場図">
-      <div className="flex flex-wrap items-center gap-1.5">
-      <div
-        role="group"
-        aria-label="マップの表示範囲"
-        className="flex w-fit max-w-full overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]"
-      >
-        {(Object.entries(MAP_CROPS) as [MapZoom, (typeof MAP_CROPS)[MapZoom]][]).map(
-          ([value, cropOption]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={preset === value}
-              onClick={() => applyPreset(value)}
-              className={`whitespace-nowrap px-2.5 py-1.5 text-[13px] font-bold ${
-                preset === value
-                  ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                  : "text-[var(--dim)]"
-              }`}
-            >
-              {cropOption.label}
-            </button>
-          ),
-        )}
-      </div>
-        <button
-          type="button"
-          aria-pressed={radarMode}
-          aria-label="レーダーモード"
-          onClick={() => setRadarMode((v) => !v)}
-          className={`flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[13px] font-extrabold ${
-            radarMode
-              ? "border-transparent bg-[#14532d] text-[#bbf7d0]"
-              : "border-[var(--border)] bg-[var(--surface)] text-[var(--dim)]"
-          }`}
-        >
-          <Radio size={15} aria-hidden="true" />
-          探知 {radarMode ? "ON" : "OFF"}
-        </button>
-      </div>
-
-      <div
-        ref={mapRef}
-        role="application"
-        aria-label="会場マップ。ドラッグで移動、ピンチまたはホイールで拡大縮小できます"
-        tabIndex={0}
-        onPointerDown={onMapPointerDown}
-        onKeyDown={onMapKeyDown}
-        className={`relative mx-auto mt-3 w-full max-w-3xl cursor-grab touch-none select-none overflow-hidden rounded-[var(--radius)] border outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] active:cursor-grabbing ${
-          radarMode ? "border-[#14532d] bg-[#0b1f14]" : "border-[var(--border)] bg-[var(--map-ground)]"
-        }`}
-        style={{ aspectRatio: `${MAP_VIEW_W} / ${MAP_VIEW_H}` }}
-      >
-        <div
-          className="absolute left-0 top-0"
-          style={{
-            width: `${(MAP_W / MAP_VIEW_W) * 100}%`,
-            aspectRatio: `${MAP_W} / ${MAP_H}`,
-            transformOrigin: "0 0",
-            transform: `translate(${(-view.vx / MAP_VIEW_W) * (containerW || 1) * view.scale}px, ${
-              (-view.vy / MAP_VIEW_W) * (containerW || 1) * view.scale
-            }px) scale(${view.scale})`,
-          }}
-        >
-          <VenueBase radar={radarMode} here={core.where().hall} ready={core.basemap() != null} />
-          {radarMode && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute z-[15]"
-              style={{
-                // 300m ring diameter at the schematic scale (M_PER_UNIT m/unit).
-                left: `${(radarCenter.x / MAP_W) * 100}%`,
-                top: `${(radarCenter.y / MAP_H) * 100}%`,
-                width: `${((600 / M_PER_UNIT) / MAP_W) * 100}%`,
-                height: `${((600 / M_PER_UNIT) / MAP_H) * 100}%`,
-                transform: "translate(-50%, -50%)",
-              }}
-            >
-              {[1, 2 / 3, 1 / 3].map((fraction) => (
-                <span
-                  key={fraction}
-                  className="absolute rounded-full border border-[#4ade80]/50"
-                  style={{
-                    inset: `${((1 - fraction) / 2) * 100}%`,
-                  }}
-                />
-              ))}
-              <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-[#4ade80]/30" />
-              <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-[#4ade80]/30" />
-              <span
-                className="radar-sweep absolute inset-0 rounded-full"
-                style={{
-                  background:
-                    "conic-gradient(from 0deg, rgba(74,222,128,0) 0deg, rgba(74,222,128,0.04) 240deg, rgba(74,222,128,0.28) 340deg, rgba(187,247,208,0.55) 359deg, rgba(74,222,128,0) 360deg)",
-                }}
-              />
-              <span className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#bbf7d0] shadow-[0_0_8px_2px_rgba(74,222,128,0.8)]" />
-              {[100, 200, 300].map((meters) => (
-                <span
-                  key={meters}
-                  className="absolute left-1/2 font-mono text-[10px] font-bold text-[#86efac]"
-                  style={{
-                    top: `${50 - (meters / 600) * 100}%`,
-                    transform: `translate(4px, -50%) scale(${1 / view.scale})`,
-                    transformOrigin: "0 50%",
-                  }}
-                >
-                  {meters}m
-                </span>
-              ))}
-            </div>
-          )}
-          {gpsFix && gpsPoint && gpsInMap && (
-            <>
-              {/* Accuracy circle: scales with the map (it is a ground
-                  distance), unlike the dot and the pins. */}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute rounded-full border-2 border-[#1a73e8]/70 bg-[#1a73e8]/15"
-                style={{
-                  left: `${(gpsPoint.x / MAP_W) * 100}%`,
-                  top: `${(gpsPoint.y / MAP_H) * 100}%`,
-                  width: `${(accuracyDiameterUnits / MAP_W) * 100}%`,
-                  height: `${(accuracyDiameterUnits / MAP_H) * 100}%`,
-                  transform: "translate(-50%, -50%)",
-                  zIndex: 40,
-                }}
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute flex items-center justify-center"
-                style={{
-                  left: `${(gpsPoint.x / MAP_W) * 100}%`,
-                  top: `${(gpsPoint.y / MAP_H) * 100}%`,
-                  width: 22,
-                  height: 22,
-                  transform: `translate(-50%, -50%) scale(${1 / view.scale})`,
-                  zIndex: 70,
-                }}
-              >
-                <span className="absolute h-[22px] w-[22px] rounded-full bg-[#1a73e8]/25 motion-safe:animate-ping" />
-                <span className="relative h-4 w-4 rounded-full border-[3px] border-white bg-[#1a73e8] shadow-[0_1px_4px_rgba(0,0,0,0.45)]" />
-              </span>
-            </>
-          )}
-          {pins.map(({ group, pos, beacon }) => {
+  const planPins: PlanPin[] = pins.map(({ group, pos, beacon }) => {
             const selected = selectedGroup?.key === group.key;
             const meta = favMeta(group.maxLevel);
             const location = [
@@ -4563,58 +4120,31 @@ function VenueMap({
               .join(" ");
             // Zoomed out, plain ○/？ shrink to blips without badges so
             // approaching events and favorites stay readable; zooming
-            // in (or radar mode, where every reaction counts) brings
+            // in brings
             // them back to full size.
             const blip =
-              beacon.mode === "muted" && view.scale < 1.7 && !radarMode && !selected;
+              beacon.mode === "muted" && !near && !selected;
             const size = blip ? 15 : beacon.size;
             const showBadges =
               !blip &&
               beacon.mode !== "dot" &&
               beacon.mode !== "done" &&
-              (beacon.mode === "prominent" || view.scale >= 1.7 || selected);
+              (beacon.mode === "prominent" || near || selected);
             const hit = Math.max(size + 14, 44);
-            return (
+            const node = (
               <button
-                key={group.key}
                 type="button"
                 aria-label={`${dummyMode ? "ダミー表示 " : ""}${group.boothName} ${location} 出演${group.items.length}件 お気に入りレベル${group.maxLevel}（${meta.label}） ${beacon.symbol}${beacon.label}${group.hasUnconfirmed ? " 未確認を含む" : ""}の詳細を表示`}
                 aria-pressed={selected}
                 onClick={() => {
-                  // A drag that ends on a pin is a pan, not a tap.
-                  if (suppressClickRef.current) {
-                    suppressClickRef.current = false;
-                    return;
-                  }
                   handleSelect(selected ? null : group.key);
                 }}
-                style={{
-                  left: `${pos.left}%`,
-                  top: `${pos.top}%`,
-                  width: hit,
-                  height: hit,
-                  zIndex: selected
-                    ? 60
-                    : BEACON_Z[beacon.tier] + (beacon.tier === "dot" ? group.maxLevel : 0),
-                  opacity:
-                    radarMode && beacon.mode === "muted" ? 0.95 : beacon.opacity,
-                  // Counter-scale so the pin keeps a tappable size at
-                  // any zoom level.
-                  transform: `translate(-50%, -50%) scale(${1 / view.scale})`,
-                }}
-                className="absolute flex items-center justify-center rounded-full"
+                style={{ width: hit, height: hit, opacity: beacon.opacity }}
+                className="relative flex items-center justify-center rounded-full"
               >
                 <span
-                  className={`relative flex items-center justify-center ${
-                    radarMode && beacon.mode !== "done" ? "radar-blip" : ""
-                  }`}
-                  style={{
-                    width: size,
-                    height: size,
-                    ...(radarMode && beacon.mode !== "done"
-                      ? { animationDelay: radarDelay(pos) }
-                      : {}),
-                  }}
+                  className="relative flex items-center justify-center"
+                  style={{ width: size, height: size }}
                 >
                   {beacon.tier === "ongoing" && (
                     <>
@@ -4711,26 +4241,14 @@ function VenueMap({
                     </span>
                   )}
                 </span>
-              </button>
-            );
-          })}
-          {selectedPin && selectedGroup && selectedItems[0] && (
+          {selected && selectedGroup && selectedItems[0] && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute z-[65] max-w-[196px] rounded-xl border border-black/15 bg-white/95 px-2.5 py-1.5 shadow-md"
+              className="pointer-events-none absolute w-max max-w-[196px] rounded-xl border border-black/15 bg-white/95 px-2.5 py-1.5 text-left shadow-md"
               style={{
-                left: `${selectedPin.pos.left}%`,
-                top: `${selectedPin.pos.top}%`,
-                // Counter-scale like the pins; the px offset is divided
-                // by the zoom because the layer scale multiplies it.
-                transform: `translate(${chipShiftX}, ${
-                  chipBelow
-                    ? `${30 / view.scale}px`
-                    : `calc(-100% - ${30 / view.scale}px)`
-                }) scale(${1 / view.scale})`,
-                transformOrigin: `${chipShiftX === "-50%" ? "50%" : chipShiftX === "-12%" ? "12%" : "88%"} ${
-                  chipBelow ? "0%" : "100%"
-                }`,
+                left: "50%",
+                [chipBelow ? "top" : "bottom"]: "100%",
+                transform: `translateX(-${chipShift}%)`,
               }}
             >
               <p className="truncate text-xs font-extrabold leading-tight text-[#14161c]">
@@ -4748,7 +4266,101 @@ function VenueMap({
               )}
             </div>
           )}
+              </button>
+            );
+            return {
+              key: group.key,
+              ...pos,
+              z: selected ? 60 : BEACON_Z[beacon.tier] + (beacon.tier === "dot" ? group.maxLevel : 0),
+              node,
+            };
+          });
+
+  return (
+    <section aria-label="会場図">
+      <div className="flex flex-wrap items-center gap-1.5">
+      <div
+        role="group"
+        aria-label="マップの表示範囲"
+        className="flex w-fit max-w-full overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]"
+      >
+        {(Object.entries(MAP_CROPS) as [MapZoom, (typeof MAP_CROPS)[MapZoom]][]).map(
+          ([value, cropOption]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={preset === value}
+              onClick={() => applyPreset(value)}
+              className={`whitespace-nowrap px-2.5 py-1.5 text-[13px] font-bold ${
+                preset === value
+                  ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                  : "text-[var(--dim)]"
+              }`}
+            >
+              {cropOption.label}
+            </button>
+          ),
+        )}
+      </div>
+        <div
+          role="group"
+          aria-label="地図の下地"
+          className="ml-auto flex overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]"
+        >
+          {(
+            [
+              ["map", "地図"],
+              ["photo", "写真"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              data-g={id}
+              aria-pressed={ground === id}
+              onClick={() => {
+                setGround(id);
+                core.ground(id);
+              }}
+              className={`px-2.5 py-1.5 text-[13px] font-bold ${
+                ground === id ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--dim)]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
+      </div>
+
+      <div className="relative isolate mx-auto mt-3 w-full max-w-3xl overflow-hidden rounded-[var(--radius)] border border-[var(--border)]">
+        <PlanMap
+          pins={planPins}
+          booths={booths}
+          theme={theme}
+          ground={ground}
+          me={gpsInMap ? gpsFix : null}
+          selected={selectedGroup?.boothNumber ?? null}
+          start={MAP_CROPS.all.box}
+          handle={planRef}
+          onNear={setNear}
+          onMoved={() => {
+            setPreset(null);
+            setFollow(false);
+          }}
+          onBooth={(id, hall) =>
+            handleSelect(
+              effectivePlaced.find((g) => g.boothNumber === id && groupHallId(g) === hall)?.key ?? null,
+            )
+          }
+          onHall={(id) => {
+            handleSelect(null);
+            const hall = core.venue().areas.find((a) => a.id === id);
+            if (!hall || near) return;
+            setPreset(null);
+            setFollow(false);
+            planRef.current?.fit(hall.x0 - 3, hall.y0 - 3, hall.x1 + 3, hall.y1 + 3);
+          }}
+        />
         <div
           data-map-control
           className="absolute right-2.5 top-2.5 z-[80] flex flex-col overflow-hidden rounded-xl border border-black/10 bg-white/95 shadow-md"
@@ -4756,23 +4368,15 @@ function VenueMap({
           <button
             type="button"
             aria-label="マップを拡大"
-            disabled={view.scale >= MAP_MAX_SCALE}
-            onClick={() => zoomByButton(1.45)}
+            onClick={() => planRef.current?.zoom(1)}
             className="flex h-11 w-11 items-center justify-center text-[#14161c] disabled:opacity-30"
           >
             <Plus size={22} />
           </button>
-          <span
-            aria-hidden="true"
-            className="border-y border-black/10 py-0.5 text-center font-mono text-[10px] font-bold text-[#59606e]"
-          >
-            {Math.round(view.scale * 100)}%
-          </span>
           <button
             type="button"
             aria-label="マップを縮小"
-            disabled={view.scale <= MAP_MIN_SCALE}
-            onClick={() => zoomByButton(1 / 1.45)}
+            onClick={() => planRef.current?.zoom(-1)}
             className="flex h-11 w-11 items-center justify-center text-[#14161c] disabled:opacity-30"
           >
             <Minus size={22} />
@@ -4780,7 +4384,7 @@ function VenueMap({
           <button
             type="button"
             aria-label="マップを全体表示に戻す"
-            onClick={resetView}
+            onClick={() => applyPreset("all")}
             className="flex h-11 w-11 items-center justify-center border-t border-black/10 text-[#14161c]"
           >
             <Maximize2 size={19} />
@@ -4792,20 +4396,26 @@ function VenueMap({
             ダミー時間テスト中 {baselineLabel}
           </p>
         )}
-        {radarMode && !dummyMode && (
-          <p className="pointer-events-none absolute left-2.5 top-2.5 z-[80] flex items-center gap-1.5 rounded-full bg-[#14532d]/90 px-3 py-1.5 text-xs font-extrabold text-[#bbf7d0] shadow-md">
-            <Radio size={13} aria-hidden="true" />
-            レーダー探知中{gpsFix && gpsInMap ? "（中心＝現在地）" : "（中心＝会場中央）"}
-          </p>
+        {!dummyMode && (
+          <svg viewBox="-36 -36 72 72" width="44" height="44" aria-label="北の向き" className="pointer-events-none absolute left-2.5 top-2.5 z-[80]">
+            <circle r="33" fill="#fff" opacity="0.94" />
+            <g transform={`rotate(${-core.venue().northDeg})`}>
+              <path d="M0 -14 8 10 0 4 -8 10Z" fill="#cf3434" />
+              <text y="-17" textAnchor="middle" fontSize="15" fontWeight="800" fill="#14161c">北</text>
+            </g>
+          </svg>
         )}
         {gpsFix && gpsInMap && (
-          <p className="absolute bottom-2.5 left-2.5 z-[80] flex items-center gap-1.5 rounded-full bg-[#14161c]/85 px-3 py-1.5 text-xs font-extrabold text-white">
+          <p className="absolute bottom-8 left-2.5 z-[80] flex items-center gap-1.5 rounded-full bg-[#14161c]/85 px-3 py-1.5 text-xs font-extrabold text-white">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full border-2 border-white bg-[#1a73e8]" />
             現在地（概算）±{Math.round(gpsFix.accuracy)}m
             {follow ? "・追従中" : ""}
           </p>
         )}
       </div>
+      <p className="mx-auto mt-1.5 max-w-3xl text-xs leading-relaxed text-[var(--dim)]">
+        建物とホールの位置は実際の地図どおり。<b>点線のブースは番号からの目安</b>で、本当の区画とは違います。ホールを押すと拡大します。
+      </p>
       <div
         className={`mt-3 rounded-[var(--radius)] border bg-[var(--surface)] px-3.5 py-3 ${
           dummyMode ? "border-2 border-dashed border-[var(--amber-border)]" : "border-[var(--border)]"
@@ -4960,7 +4570,7 @@ function VenueMap({
         )}
       </div>
 
-      {radarMode && (
+      {gpsInMap && (
         <div className="mt-3 rounded-[var(--radius)] border border-[#14532d] bg-[#0b1f14] px-3.5 py-3 text-[#dcfce7]">
           <h3 className="flex items-center gap-1.5 font-extrabold text-[#bbf7d0]">
             <Radio size={17} aria-hidden="true" />
@@ -5014,14 +4624,10 @@ function VenueMap({
               })}
             </ul>
           ) : (
-            <p className="mt-1.5 text-sm leading-relaxed text-[#86efac]">
-              {gpsFix && !gpsInMap
-                ? "現在地が会場マップの外にあるため、距離は出せません。会場に近づくと反応一覧が出ます。"
-                : "現在地を表示すると、近い反応を距離つきで並べます。今は会場中央を中心に掃引しています。"}
-            </p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#86efac]">いま地図に出ているブースはありません。</p>
           )}
           <p className="mt-2 text-xs leading-relaxed text-[#86efac]">
-            距離と方向は、ピンの概算位置とGPSからの目安です（矢印はマップ上の方向）。掃引ビームが通るたびにビーコンが光ります。見た済みのブースは反応一覧から外れます。
+            距離と方向は、ピンの概算位置とGPSからの目安です（矢印はマップ上の方向）。見た済みのブースは反応一覧から外れます。
           </p>
         </div>
       )}
@@ -5223,11 +4829,11 @@ function VenueMap({
         <div className="sm:col-span-2">
           <p className="text-xs font-extrabold text-[var(--dim)]">ビーコンの建て方ルール</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs font-bold leading-relaxed text-[var(--dim)]">
-            <li>位置はホールとブース番号で決まる固定の格子配置（概算）。絞り込みや他のビーコンの表示・非表示で動きません。</li>
+            <li>点線の四角は、ブース番号から割り出した目安の場所です（大きさは一律8m）。「場所を付ける」で付けた所は、その場所に出ます。</li>
             <li>重なったら★▲●が一番上、次にお気に入りの点、○？は下。全体表示では○？が小さい点に間引かれ、拡大すると戻ります。</li>
             <li>お気に入りはイベント時間外でも点で常時表示し、次の出番が○（1時間より先）か？（未発表）かを小さいバッジで示します。全部終了すると点は薄くなります。</li>
             <li>全員見た済みのブースは✓になり、レーダーの反応一覧から外れます。終了した通常ブースは消えます。</li>
-            <li>レーダーモードでは現在地（なければ会場中央）から掃引ビームが回り、通るたびにビーコンが光って、近い反応が距離つきで並びます。</li>
+            <li>現在地を表示して会場に着くと、近いブースが距離つきで並びます。回るレーダーは「レーダー」の画面にあります。</li>
           </ul>
         </div>
       </div>
@@ -5411,7 +5017,7 @@ function MapTab(props: Parameters<typeof VenueMap>[0] & { items: Item[] }) {
           {
             key: group.key,
             hall: groupHallId(group),
-            ...toVenue((pos.left / 100) * MAP_W, (pos.top / 100) * MAP_H),
+            ...pos,
             lv: group.maxLevel,
             svg: symbol(shape, group.maxLevel),
             name: name + more,
@@ -5424,9 +5030,14 @@ function MapTab(props: Parameters<typeof VenueMap>[0] & { items: Item[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [placedGroups, now, selectedBoothKey, core.venue()],
   );
+  const booths = useMemo(
+    () => mapBooths(placedGroups),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [placedGroups, core.venue()],
+  );
   useEffect(() => {
-    if (mode === "real") core.setPins(pins);
-  }, [pins, mode]);
+    if (mode === "real") core.setPins(pins, booths);
+  }, [pins, booths, mode]);
 
   const group = selectedBoothKey
     ? [...placedGroups, ...unplacedGroups].find((g) => g.key === selectedBoothKey)

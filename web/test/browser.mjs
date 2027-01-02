@@ -49,7 +49,9 @@ await page.goto(url); await page.waitForSelector(rows); assert.equal(await page.
 await shot('01_list'); await tab('plan'); await shot('01_plan_empty'); ok('元版のリストに全員が出る');
 await tab('real'); await page.waitForSelector('.m3'); await page.waitForTimeout(2500); await shot('01_real', true); ok('3D地図が出る');
 await page.click('.m3 >> text="5"'); assert.match(await page.textContent('#homeTitle'), /ホール5/); await page.click('#rail [data-h="5"]'); await page.click('#m3tilt'); await page.click('#m3ground'); await page.click('#m3all'); await page.waitForTimeout(1500); await shot('01_real_photo'); await page.click('#m3ground'); await page.click('#m3ground'); await page.click('#m3tilt'); ok('3D地図の札でホールを選べる・真上と写真に切り替わる');
-await page.click('#where'); await shot('02_where'); await page.click('#sheet [data-h="4"]'); await tab('venue'); await shot('03_venue', true); await page.click('[aria-label="レーダーモード"]'); await shot('03_venue_radar'); await page.click('[aria-label="レーダーモード"]');
+await page.click('#where'); await shot('02_where'); await page.click('#sheet [data-h="4"]'); await tab('venue'); await page.waitForSelector('#plan button'); await page.waitForTimeout(1500); await shot('03_venue', true);
+await page.click('[data-g=photo]'); await page.click('text=ホール1〜8'); await page.waitForTimeout(1200); await shot('03_venue_photo'); await page.click('[data-g=map]');
+{ const b = await page.locator('#plan').boundingBox(); await page.touchscreen.tap(b.x + b.width * .5 + 4, b.y + b.height * .58 ); await page.waitForTimeout(1500); await page.locator('#plan button').first().evaluate(e => e.click()); await page.waitForSelector('text=詳しく'); await shot('03_venue_hall'); await page.click('text=全体'); }
 await page.click('[aria-label="ダミー時間テストモード"]'); await shot('03_venue_dummy', true); await page.click('[aria-label="ダミー時間テストモード"]'); await tab('radar'); await page.click('#ranges [data-i="4"]'); await page.waitForTimeout(3600); await shot('03_radar'); ok('会場図・レーダー・現在地選び');
 await tab('watch'); await page.click('#connect'); await synced(); await shot('04_watch', true);
 assert.equal((await seenOnWatch(/^I/)).length, N); ok('つなぐだけで全員が本体に入る');

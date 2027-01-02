@@ -7,9 +7,9 @@ import { transform } from 'esbuild';
 const dir = new URL('.', import.meta.url).pathname;
 await build({
   entryPoints: [dir + 'src/main.tsx'], outfile: dir + 'ui.js', bundle: true, format: 'esm', minify: true, target: 'chrome110', jsx: 'automatic', charset: 'utf8', legalComments: 'eof',
-  define: { 'process.env.NODE_ENV': '"production"' }, external: ['./app.js', './model.js', './radar.js', './venue3d.js'],
+  define: { 'process.env.NODE_ENV': '"production"' }, external: ['./app.js', './model.js', './radar.js', './venue3d.js', './map3d.js'],
   // 地図・StopWatchの部品はまとめずに、元のファイルのまま読む
-  plugins: [{ name: 'parts', setup(b) { b.onResolve({ filter: /^\.\.\/(app|model|radar|venue3d)\.js$/ }, a => ({ path: '.' + a.path.slice(2), external: true })); } }],
+  plugins: [{ name: 'parts', setup(b) { b.onResolve({ filter: /^\.\.\/(app|model|radar|venue3d|map3d)\.js$/ }, a => ({ path: '.' + a.path.slice(2), external: true })); } }],
 });
 const tw = await compile(await readFile(dir + 'src/theme.css', 'utf8'), { base: dir + 'src', onDependency() {} });
 const css = tw.build(new Scanner({ sources: [{ base: dir + 'src', pattern: '**/*.tsx', negated: false }] }).scan());

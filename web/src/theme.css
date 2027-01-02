@@ -189,41 +189,6 @@
   }
 }
 
-/* レーダーモード: 掃引ビームが4秒で1周し、ビーコンはビームが通る
-   タイミング（animation-delayを角度から計算）で光ってから残光が消える。 */
-@keyframes radar-sweep {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-.radar-sweep {
-  animation: radar-sweep 4s linear infinite;
-}
-@keyframes radar-blip {
-  0% {
-    filter: brightness(2) drop-shadow(0 0 10px rgba(74, 222, 128, 0.95));
-  }
-  22% {
-    filter: brightness(1.25) drop-shadow(0 0 4px rgba(74, 222, 128, 0.5));
-  }
-  60%,
-  100% {
-    filter: brightness(0.92);
-  }
-}
-.radar-blip {
-  animation: radar-blip 4s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .radar-sweep,
-  .radar-blip {
-    animation: none;
-  }
-}
-
 @layer base {
   body {
     font-family: var(--font-sans);

@@ -111,3 +111,6 @@ a{color:var(--mark)}
 .noscroll::-webkit-scrollbar{display:none}.noscroll{scrollbar-width:none}
 :focus-visible{outline:3px solid var(--accent-text);outline-offset:2px}
 html{-webkit-text-size-adjust:100%}body{overflow-x:clip}
+/* 会場図（実際の地図の上） */
+#plan{font-family:inherit}#plan .maplibregl-ctrl-attrib{font-size:11px;line-height:1.5;background:#fffc;color:#222;padding:0 6px}#plan .maplibregl-ctrl-attrib a{color:#222}
+.planme{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 5px #0008;z-index:70;pointer-events:none}

@@ -149,7 +149,7 @@ function renderMap(now) {
     + (me && me.rect.kind !== 'hall' ? `<circle class="dot" cx="${px(me.x)}" cy="${py(me.y)}" r="9" pointer-events="none"/>` : '');
 }
 // ---------------- 実際の地図と3Dの会場 ----------------
-let m3 = null, m3look = '', d3 = null, pins = [];
+let m3 = null, m3look = '', d3 = null, pins = [], booths = [];
 const lookNow = () => document.documentElement.dataset.theme || 'a';
 function data3d(now) {
   const me = here(), favs = items.filter(i => i.favoriteLevel > 0 && !i.seen && M.shapeOf(i, now) !== 'ended').sort((a, b) => b.favoriteLevel - a.favoriteLevel || M.byTurn(now)(a, b));
@@ -158,7 +158,7 @@ function data3d(now) {
       const f = favs.filter(i => M.hallId(i.hall) === a.id);
       return { id: a.id, r: a, name: a.name, label: ZONE[a.id] || a.id, temp: !!a.tentative, here: me?.rect.id === a.id || me?.rect.hall === a.id, sel: sel === a.id, count: f.length, top: f[0]?.favoriteLevel || 0, };
     }),
-    booths: venue.booths.map(b => ({ hall: b.hall, r: b, color: '--f' + Math.max(0, ...favs.filter(i => M.placeOf(i, venue)?.booth && String(i.boothNumber) === b.id).map(i => i.favoriteLevel)) })),
+    booths: S.trial ? venue.booths.map(b => ({ id: b.id, hall: b.hall, r: b, lv: 0, people: false, name: '' })) : booths,
   };
 }
 function render3d(now) {
@@ -573,7 +573,8 @@ export const core = {
   edit: (id, { favoriteLevel, ...p }) => { nowOff(); const it = byId(id), was = myData()[M.keyOf(it, S.my)]?.edit, patch = { ...was }; for (const k in p) if ((p[k] ?? null) !== (it[k] ?? null)) patch[k] = p[k]; mine(it, { edit: patch, fav: favoriteLevel }); },
   add: p => { nowOff(); const id = Math.max(899999, ...S.added.map(a => a.id)) + 1; S.added.push({ id, lat: null, lng: null, ...p }); changed(); return id; },
   remove: id => { nowOff(); const it = byId(id); if (id >= 900000) { delete S.my[M.keyOf(it, S.my)]; S.added = S.added.filter(a => a.id !== id); changed(); } else mine(it, { hide: true }); },
-  setPins: l => { pins = l; if (S.tab === 'home' && viewNow() === 'real') m3?.pins(pins); },
+  setPins: (l, b) => { pins = l; booths = b; if (S.tab === 'home' && viewNow() === 'real' && m3) { m3.pins(pins); m3.update({ ...d3, booths }); } },
+  ground: g => { if (g !== undefined) { S.ground = g; save(); } return S.ground; }, toast,
   showOnMap: it => { const h = M.hallId(it.hall); placing = null; sel = h; if (S.view !== 'real') S.view = 'real'; save(); core.onGo('map'); setTimeout(() => { if (!sel || !m3) return; m3.to(sel, d3); }, 50); render(); },
   place: it => { placing = it; core.onGo('map'); render(); setTimeout(() => centerMap(venue.areas.find(a => a.id === M.hallId(it.hall))), 50); },
 };
