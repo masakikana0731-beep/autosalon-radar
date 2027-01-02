@@ -5,7 +5,14 @@
 #include <time.h>
 #include <esp_heap_caps.h>
 
-const float RANGES[] = {50, 100, 200, 400, 800};
+const float RANGES[] = {10, 20, 30, 50, 100, 200, 400, 800};
+const float RANGE_MIN = 10, RANGE_MAX = 800;
+bool zoomDragging = false;
+int rangeStepIdx(float m) {
+  int best = 0;
+  for (int i = 1; i < (int)(sizeof(RANGES) / sizeof(RANGES[0])); i++) if (fabsf(logf(RANGES[i] / m)) < fabsf(logf(RANGES[best] / m))) best = i;
+  return best;
+}
 const int NRANGES = sizeof(RANGES) / sizeof(RANGES[0]);
 const uint8_t BRIGHTS[] = {40, 80, 140, 220};
 const int NBRIGHTS = sizeof(BRIGHTS) / sizeof(BRIGHTS[0]);
@@ -90,6 +97,7 @@ static int nearestIndex(int64_t now, int exclude) {
 
 static String distText(float d) {
   if (d < 15) return "すぐ近く";
+  if (d < 50) return String((int)roundf(d)) + "m";  // 近い距離のズームでも0mに丸めない
   return String((int)(roundf(d / 10) * 10)) + "m";
 }
 
@@ -98,7 +106,7 @@ std::vector<Blip> blips;
 
 static void buildBlips(int64_t now) {
   blips.clear();
-  float range = RANGES[settings.rangeIdx];
+  float range = settings.rangeM;
   for (int i = 0; i < (int)items.size(); i++) {
     auto& it = items[i];
     if (!passFilter(it)) continue;
@@ -532,9 +540,11 @@ static void beginFrame(M5Canvas& g, bool radar) {
     layerChanged = true;
   }
   M5Canvas* layer = plainLayer;
+  static float builtRange = 0;
+  float zoomPrev = 0;  // >0: 指でズーム中。描き直さず、前に描いた層をこの倍率で見せる
   if (radar) {
-    float range = RANGES[settings.rangeIdx];
-    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines()) + "," + String((int)basemapMatchesVenue()) + "," + String(boothMapCount());
+    float range = settings.rangeM;
+    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines()) + "," + String((int)basemapMatchesVenue()) + "," + String(boothMapCount());
     if (!radarLayer) {
       radarLayer = new M5Canvas();
       radarLayer->setPsram(true);
@@ -542,7 +552,12 @@ static void beginFrame(M5Canvas& g, bool radar) {
       radarLayer->createSprite(g.width(), g.height());
       radarKey = "";
     }
-    if (key != radarKey) {
+    String keyR = key + "," + String((int)(range * 10));
+    if (zoomDragging && radarKey.indexOf(key + ",") == 0 && builtRange > 0) {
+      if (keyR != radarKey) zoomPrev = builtRange / range;
+    } else if (keyR != radarKey) {
+      key = keyR;
+      builtRange = range;
       memcpy(radarLayer->getBuffer(), baseLayer->getBuffer(), (size_t)g.width() * g.height() * 2);
       bindTarget(*radarLayer);
       uint32_t tb0 = micros();
@@ -552,13 +567,32 @@ static void beginFrame(M5Canvas& g, bool radar) {
       radarKey = key;
       layerChanged = true;
     }
+    if (zoomPrev > 0) layerChanged = true;  // ズーム中は毎回全体を描く
     layer = radarLayer;
   }
   static M5Canvas* lastLayer = nullptr;
   uint16_t* dst = (uint16_t*)g.getBuffer();
   const uint16_t* src = (const uint16_t*)layer->getBuffer();
   int w = g.width();
-  if (layer != lastLayer || layerChanged || dst != frameBuf) {
+  if (zoomPrev > 0) {
+    // 前に描いた層を拡大縮小して専用の層に描き、円の外（枠・目盛り）は元の背景に戻す
+    static M5Canvas* zoomLayer = nullptr;
+    if (!zoomLayer) {
+      zoomLayer = new M5Canvas();
+      zoomLayer->setPsram(true);
+      zoomLayer->setColorDepth(16);
+      zoomLayer->createSprite(g.width(), g.height());
+    }
+    uint16_t* zb = (uint16_t*)zoomLayer->getBuffer();
+    const uint16_t* bb = (const uint16_t*)baseLayer->getBuffer();
+    size_t npx = (size_t)w * g.height();
+    memcpy(zb, bb, npx * 2);
+    radarLayer->setPivot(CX, CY);
+    radarLayer->pushRotateZoom(zoomLayer, CX, CY, 0, zoomPrev, zoomPrev);
+    if (distLut) for (size_t i = 0; i < npx; i++) if (distLut[i] > R_PLOT) zb[i] = bb[i];
+    memcpy(dst, zb, npx * 2);
+    src = zb;
+  } else if (layer != lastLayer || layerChanged || dst != frameBuf) {
     memcpy(dst, src, (size_t)w * g.height() * 2);  // 画面が切り替わったときだけ全体を戻す
   } else {
     for (auto& r : dirtyCur)
@@ -1097,7 +1131,7 @@ void drawRadar(M5Canvas& g, int64_t now) {
   uint32_t tb = micros();
   beginFrame(g, true);
   uint32_t tc = micros();
-  float range = RANGES[settings.rangeIdx];
+  float range = settings.rangeM;
 
   float sweep = settings.sweep ? fmodf(ms / (theme.sweepSec * 1000.0f) * 360.0f, 360.0f) : -1;
   uint32_t t0 = micros();
@@ -1154,8 +1188,8 @@ void drawRadar(M5Canvas& g, int64_t now) {
     txt(g, s, x, y, 16, theme.ringLabel, AL_CENTER);
   };
   if (theme.showRingLabels) {
-    ringLabel(String((int)(range / 2)) + "m", R_PLOT / 2.0f);
-    ringLabel(String((int)range) + "m", R_PLOT);
+    ringLabel(String((int)roundf(range / 2)) + "m", R_PLOT / 2.0f);
+    ringLabel(String((int)roundf(range)) + "m", R_PLOT);
   }
 
   // 上部: 時刻・電池・BLE

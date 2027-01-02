@@ -23,7 +23,7 @@
 #include "booths_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.8.0";
+const char* FW_VERSION = "0.9.0";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -93,7 +93,7 @@ static char* readFile(const char* path, size_t* len) {
 
 static void saveSettings() {
   JsonDocument d;
-  d["range"] = settings.rangeIdx;
+  d["rangeM"] = settings.rangeM;
   d["filter"] = settings.filterMin;
   d["bright"] = settings.brightIdx;
   d["chargeFast"] = settings.chargeFast;
@@ -113,7 +113,11 @@ static void loadSettings() {
   if (!b) return;
   JsonDocument d;
   if (!deserializeJson(d, b, n)) {
-    settings.rangeIdx = constrain((int)(d["range"] | 2), 0, NRANGES - 1);
+    if (d["rangeM"].is<float>()) settings.rangeM = constrain(d["rangeM"].as<float>(), RANGE_MIN, RANGE_MAX);
+    else {  // 0.8.0 までは段階の番号（50/100/200/400/800m）で保存していた
+      const float OLD[] = {50, 100, 200, 400, 800};
+      settings.rangeM = OLD[constrain((int)(d["range"] | 2), 0, 4)];
+    }
     settings.filterMin = constrain((int)(d["filter"] | 1), 0, 3);
     settings.brightIdx = constrain((int)(d["bright"] | 1), 0, NBRIGHTS - 1);
     settings.chargeFast = d["chargeFast"] | true;
@@ -596,12 +600,12 @@ static void handleMessage(char* buf, size_t len) {
 
 static void wake();
 // 開発・実機確認用（ボタンを押せない遠隔確認のため）。
-// "!wake" 画面を点ける ／ "!range N" 距離の段階を N(0〜4) にして点ける（地図の描き直し時間がログに出る）
+// "!wake" 画面を点ける ／ "!range N" 距離の段階を N(0〜7、0が10m) にして点ける（地図の描き直し時間がログに出る）
 static void serialCommand(const String& cmd) {
   if (cmd.startsWith("!wake")) { wake(); Serial.println("cmd: wake"); }
   else if (cmd.startsWith("!range ")) {
     int r = cmd.substring(7).toInt();
-    if (r >= 0 && r < NRANGES) { settings.rangeIdx = r; wake(); Serial.printf("cmd: range %d\n", r); }
+    if (r >= 0 && r < NRANGES) { settings.rangeM = RANGES[r]; wake(); Serial.printf("cmd: range %d (%dm)\n", r, (int)RANGES[r]); }
   } else Serial.println("cmd: unknown");
 }
 
@@ -725,7 +729,13 @@ static void handleInput() {
   } else {
     bool popup = screen == Screen::Radar && popupActive();
     Item* pit = popup ? &items[popupIdx[popupSel]] : nullptr;
-    if (M5.BtnA.wasClicked()) { settings.rangeIdx = (settings.rangeIdx + 1) % NRANGES; saveSettings(); toast("レンジ " + String((int)RANGES[settings.rangeIdx]) + "m", 1200); }
+    if (M5.BtnA.wasClicked()) {  // 次に広い段階へ（いちばん広いの次はいちばん近く）
+      int i = 0;
+      while (i < NRANGES && RANGES[i] <= settings.rangeM * 1.01f) i++;
+      settings.rangeM = RANGES[i % NRANGES];
+      saveSettings();
+      toast("レンジ " + String((int)settings.rangeM) + "m", 1200);
+    }
     if (pit && M5.BtnB.wasClicked()) {  // 吹き出し中のB: この人を追いかける／やめる
       if (trackId == pit->id) { trackId = -1; toast("追いかけ解除", 1500); }
       else { trackId = pit->id; toast("追いかける: " + pit->name, 1500); }
@@ -758,6 +768,16 @@ static void handleInput() {
         notifyWatchLocation();
         toast("現在地(手動): " + areaLabel(loc.areaId), 1500);
       }
+    }
+    // 画面を長押ししたまま上下になぞる: なめらかにズーム（上へ=寄る、下へ=引く）。離したら地図を描き直して保存
+    static float zoomStart = 0;
+    if (screen == Screen::Radar && td.isHolding()) {
+      if (!zoomDragging) { zoomDragging = true; zoomStart = settings.rangeM; }
+      settings.rangeM = constrain(zoomStart * expf((td.y - td.base_y) / 140.0f), RANGE_MIN, RANGE_MAX);
+    } else if (zoomDragging) {
+      zoomDragging = false;
+      saveSettings();
+      toast("レンジ " + String((int)roundf(settings.rangeM)) + "m", 1200);
     }
     if (screen == Screen::Radar && td.wasClicked() && inPopupBox(td.x, td.y)) {
       // 吹き出しの枠内のタップ: 次の人を選ぶ（1人だけなら表示を延ばすだけ）。下に隠れたビーコンを押さずに済むように

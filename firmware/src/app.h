@@ -8,7 +8,7 @@
 #include <M5GFX.h>
 
 struct Settings {
-  uint8_t rangeIdx = 2;      // RANGES の添字
+  float rangeM = 200;        // レーダーの半径(m)。ボタンでは RANGES の段階、画面を長押ししてなぞると段階の間も選べる
   uint8_t filterMin = 1;     // 表示するお気に入りレベルの下限（0=全部）
   uint8_t brightIdx = 1;     // BRIGHTS の添字
   bool chargeFast = true;    // true: 充電425mA / false: 185mA（工場出荷）
@@ -51,6 +51,9 @@ extern bool hasCustomTheme;  // スマホから送った見た目が保存され
 
 extern const float RANGES[];
 extern const int NRANGES;
+extern const float RANGE_MIN, RANGE_MAX;
+extern bool zoomDragging;  // 指でなめらかにズーム中（地図は描き直さず拡大縮小して見せる）
+int rangeStepIdx(float m);  // いちばん近い段階
 extern const uint8_t BRIGHTS[];
 extern const int NBRIGHTS;
 static const int R_OUTER = 226;  // 画面の円
