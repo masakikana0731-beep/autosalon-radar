@@ -62,7 +62,7 @@ int applyTheme(JsonObjectConst o, Theme& t) {
   COL(batOk); COL(batLow); COL(bleOn); COL(bleOff); COL(setting);
   COL(popupEdge); COL(popupBg); COL(toastBg); COL(toastText);
   NUM(sizeClock, 16, 40); NUM(sizeName, 16, 40); NUM(sizeLine, 16, 40); NUM(sizeSmall, 12, 24);
-  FLAG(zoneColors); NUM(boothLift, 0, 6); NUM(boothTextRange, 0, 200);
+  FLAG(zoneColors); NUM(boothLift, 0, 6); NUM(boothTextRange, 0, 200); FLAG(boothNames);
   FLAG(showNorth); FLAG(showTicks); FLAG(showHalls); FLAG(showHallLabels); FLAG(showRingLabels);
   FLAG(showClock); FLAG(showStatusRow); FLAG(showNext); FLAG(showNearest); FLAG(showWhere); FLAG(showCount); FLAG(showMap); FLAG(showRipple);
 #undef COL

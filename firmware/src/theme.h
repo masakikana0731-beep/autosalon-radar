@@ -35,7 +35,8 @@ struct Theme {
   C3 zoneDeep[4] = {{192, 32, 43}, {12, 122, 82}, {11, 79, 168}, {180, 95, 0}};      // ブースの上面（ホール1-3/4-6/7-8/9-11）
   C3 zoneLight[4] = {{255, 141, 141}, {98, 216, 166}, {125, 182, 255}, {255, 179, 71}};  // 縁・ホールの枠
   float boothLift = 2.0f;        // ブースを立体に見せる高さ（m、0で平ら）
-  int boothTextRange = 50;       // このレンジ(m)以下で社名・ロゴを載せる
+  int boothTextRange = 100;      // このレンジ(m)以下でロゴ（と社名）を載せる
+  bool boothNames = false;       // ロゴのないブースに社名の文字を載せるか
   // ---- 下に敷く地図（OpenStreetMap、data/basemap.json） ----
   C3 mapBuilding = {0, 22, 15};      // 建物の塗り
   C3 mapBuildingEdge = {0, 52, 34};  // 建物の縁

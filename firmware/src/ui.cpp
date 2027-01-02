@@ -5,8 +5,8 @@
 #include <time.h>
 #include <esp_heap_caps.h>
 
-const float RANGES[] = {10, 20, 30, 50, 100, 200, 400, 800};
-const float RANGE_MIN = 10, RANGE_MAX = 800;
+const float RANGES[] = {5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200, 300, 400, 600, 800};
+const float RANGE_MIN = 5, RANGE_MAX = 800;
 bool zoomDragging = false;
 int rangeStepIdx(float m) {
   int best = 0;
@@ -1049,7 +1049,7 @@ static void drawBoothMap(M5Canvas& g, float scale, float range) {
       spr.deleteSprite();
       continue;
     }
-    if (!b.name.length() || sho < 10) continue;
+    if (!theme.boothNames || !b.name.length() || sho < 10) continue;  // 社名の文字（標準では出さず、ロゴだけ）
     const lgfx::IFont* f = sho >= 17 ? (const lgfx::IFont*)&fonts::lgfxJapanGothic_16 : (const lgfx::IFont*)&fonts::lgfxJapanGothic_12;
     M5Canvas spr;
     spr.setColorDepth(16);

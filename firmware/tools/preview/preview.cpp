@@ -106,19 +106,21 @@ int main(int argc, char** argv) {
   zoomDragging = true; settings.rangeM = 120; drawRadar(s, g_previewNow); save(s, outDir + "radar_zoom_drag.ppm");
   settings.rangeM = 330; drawRadar(s, g_previewNow); save(s, outDir + "radar_zoom_drag_out.ppm");
   zoomDragging = false; settings.rangeM = 120; drawRadar(s, g_previewNow); save(s, outDir + "radar_zoom_120.ppm");
-  settings.rangeM = RANGES[0]; drawRadar(s, g_previewNow); save(s, outDir + "radar_zoom_10.ppm");
-  settings.rangeM = RANGES[6];
+  settings.rangeM = 5; drawRadar(s, g_previewNow); save(s, outDir + "radar_zoom_5.ppm");
+  setLoc("7"); settings.rangeM = 75; drawRadar(s, g_previewNow); save(s, outDir + "radar_h7_75.ppm");
+  settings.rangeM = 30; drawRadar(s, g_previewNow); save(s, outDir + "radar_h7_30.ppm"); setLoc("4");
+  settings.rangeM = 400;
   g_ms = 2600;
   drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_400m.ppm");
-  settings.rangeM = RANGES[3];
+  settings.rangeM = 50;
   drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_50m.ppm");
-  settings.rangeM = RANGES[4];
+  settings.rangeM = 100;
   drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_100m.ppm");
   setLoc("7");
-  settings.rangeM = RANGES[3];
+  settings.rangeM = 50;
   drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_50m_h7.ppm");
   setLoc("4");
-  settings.rangeM = RANGES[5];
+  settings.rangeM = 200;
   drawList(s, g_previewNow); save(s, outDir + "list_demo.ppm");
   popupIdx = {0};
   popupUntil = g_ms + 1000;
@@ -139,7 +141,7 @@ int main(int argc, char** argv) {
 
   // 差分で戻す描画が、毎回全部描いたときと同じになるか確かめる（追いかけ中の表示も含めて）
   {
-    settings.rangeM = RANGES[5];
+    settings.rangeM = 200;
     M5Canvas a, b;
     a.setColorDepth(16); a.createSprite(W, H);
     b.setColorDepth(16); b.createSprite(W, H);
@@ -156,13 +158,13 @@ int main(int argc, char** argv) {
 
   // 本体のボタンで切り替える見た目のセット（theme.cpp）を1枚ずつ描く。描き終えたら標準に戻す
   {
-    settings.rangeM = RANGES[5];
+    settings.rangeM = 200;
     for (int i = 0; i < NPRESETS; i++) {
       presetTheme(i, theme); themeVersion++;
       g_ms = 1200;
       drawRadar(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_radar.ppm");
       drawList(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_list.ppm");
-      settings.rangeM = RANGES[3]; drawRadar(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_radar50.ppm"); settings.rangeM = RANGES[5];
+      settings.rangeM = 50; drawRadar(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_radar50.ppm"); settings.rangeM = 200;
       printf("theme %d: %s\n", i, presetName(i));
     }
     settings.themeIdx = 1;
@@ -200,7 +202,7 @@ int main(int argc, char** argv) {
       demoMode = false;
       setLoc("1");
       g_previewNow = jstToUtcEpoch("2027-01-15", "14:40");
-      settings.rangeM = RANGES[6];
+      settings.rangeM = 400;
       drawRadar(s, g_previewNow); save(s, outDir + "radar_real.ppm");
       drawList(s, g_previewNow); save(s, outDir + "list_real.ppm");
       int placed = 0;

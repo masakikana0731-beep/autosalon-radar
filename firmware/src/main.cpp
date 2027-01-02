@@ -23,7 +23,7 @@
 #include "booths_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.9.0";
+const char* FW_VERSION = "0.9.1";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -600,7 +600,7 @@ static void handleMessage(char* buf, size_t len) {
 
 static void wake();
 // 開発・実機確認用（ボタンを押せない遠隔確認のため）。
-// "!wake" 画面を点ける ／ "!range N" 距離の段階を N(0〜7、0が10m) にして点ける（地図の描き直し時間がログに出る）
+// "!wake" 画面を点ける ／ "!range N" 距離の段階を N(0〜14、0が5m) にして点ける（地図の描き直し時間がログに出る）
 static void serialCommand(const String& cmd) {
   if (cmd.startsWith("!wake")) { wake(); Serial.println("cmd: wake"); }
   else if (cmd.startsWith("!range ")) {
