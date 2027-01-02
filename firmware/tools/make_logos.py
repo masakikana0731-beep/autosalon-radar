@@ -4,8 +4,9 @@
 そのままの形・色で縮小して使うだけで、作りなおしたり似せて描いたりしない。
 使い方:
   node tools/render_logos.js <web/logos> /tmp/logos_png
-  python tools/make_logos.py /tmp/logos_png
-ブース番号とファイルの対応は web/signs.js の LOGO と同じ（下の LOGO）。
+  python tools/make_logos.py /tmp/logos_png [web/signs.js]
+ブース番号とファイルの対応は web/signs.js の LOGO から読む（渡さなければ下の LOGO）。
+1つ約8KB（最大64px）。全ブース分（約400）でも約3MBで、アプリ領域6.5MBに収まる見込み。
 """
 import os, sys
 from PIL import Image
@@ -15,8 +16,18 @@ LOGO = {"718": "subaru", "709": "suzuki", "712": "bmw", "707": "brabus", "715": 
         "1031": "daihatsu"}
 MAXPX = 64
 
+def read_signs(path):
+    import re
+    t = open(path, encoding="utf-8").read()
+    m = re.search(r"const LOGO = \{(.*?)\};", t, re.S)
+    return {k: os.path.splitext(v)[0] for k, v in re.findall(r"'?(\d+)'?\s*:\s*'([^']+)'", m.group(1))}
+
+
 def main():
     src = sys.argv[1]
+    global LOGO
+    if len(sys.argv) > 2:
+        LOGO = read_signs(sys.argv[2])
     here = os.path.dirname(os.path.abspath(__file__))
     out = os.path.join(here, "..", "src", "logos_default.h")
     names = sorted(set(LOGO.values()))
