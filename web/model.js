@@ -94,6 +94,26 @@ export const distText = d => d < 15 ? 'すぐ近く' : Math.round(d / 10) * 10 +
 export const compass = deg => ['北', '北東', '東', '南東', '南', '南西', '西', '北西'][Math.round(deg / 45) % 8];
 
 // ---- 取り込みと個人設定 ----
+// ---- 公式の会場マップから測った区画（data/booths.json） ----
+// 番号かホールが空いている出演を、社名で区画と結びつける。データのファイルは書き換えない
+const ZONES = [[9, '北'], [7, '東'], [4, '中'], [1, '西']];
+export const boothIds = no => String(no ?? '').split(/[・,、/\s]+/).filter(Boolean);
+export function onMap(it, { booths, alias }) {
+  const id = alias[it.boothName], no = id && (!it.boothNumber || it.boothNumber !== id) ? id : it.boothNumber, b = no && booths.find(x => x.id === boothIds(no)[0]);
+  if (!b) return it;
+  const hall = /\d/.test(it.hall || '') ? it.hall : `${ZONES.find(z => +b.hall >= z[0])[1]}ホール${b.hall}`;
+  return no === it.boothNumber && hall === it.hall ? it : { ...it, boothNumber: no, hall };
+}
+// 出演の登録があるブースだけを、本体にも送れる形で返す。「710・711」のような続きの区画は1つにまとめる
+export function usedBooths(items, { booths }) {
+  const out = new Map();
+  for (const no of new Set(items.map(i => i.boothNumber).filter(Boolean))) {
+    const l = boothIds(no).map(id => booths.find(b => b.id === id)).filter(Boolean); if (!l.length) continue;
+    out.set(no, { id: String(no), kind: 'booth', hall: l[0].hall, x0: Math.min(...l.map(b => b.x0)), y0: Math.min(...l.map(b => b.y0)), x1: Math.max(...l.map(b => b.x1)), y1: Math.max(...l.map(b => b.y1)) });
+  }
+  return [...out.values()];
+}
+
 const FIELDS = ['personName', 'boothName', 'boothNumber', 'hall', 'eventDate', 'startTime', 'endTime', 'eventTitle', 'status', 'sourceUrl', 'note', 'lat', 'lng'];
 const same = (a, b) => (a.personName || '') === (b.personName || '') && (a.boothName || '') === (b.boothName || '');
 

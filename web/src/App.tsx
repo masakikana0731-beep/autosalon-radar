@@ -832,9 +832,9 @@ interface BoothGroup {
 // 上がホール9〜11、下がホール1〜8で、ホール1が左、8が右。
 type MapZoom = "all" | "halls18" | "halls911" | "stage";
 const MAP_CROPS: Record<MapZoom, { box: [number, number, number, number]; label: string }> = {
-  all: { box: [-20, -405, 536, 122], label: "全体" },
-  halls18: { box: [-8, -14, 524, 126], label: "ホール1〜8" },
-  halls911: { box: [140, -405, 260, -194], label: "9〜11" },
+  all: { box: [-20, -405, 536, 136], label: "全体" },
+  halls18: { box: [-8, -14, 524, 136], label: "ホール1〜8" },
+  halls911: { box: [124, -400, 252, -199], label: "9〜11" },
   stage: { box: [122, -134, 275, -13], label: "ステージ" },
 };
 
@@ -990,7 +990,8 @@ function pinPosition(group: BoothGroup): { x: number; y: number } | null {
   const h = rect.y1 - rect.y0;
   // 地図に場所を付けたブースは、その場所に立てる
   const own = ownBooth(group);
-  if (own) return { x: (own.x0 + own.x1) / 2, y: (own.y0 + own.y1) / 2 };
+  // 真ん中に立てると看板が隠れるので、右上の角に寄せる
+  if (own) return { x: own.x1 - Math.min(1.5, (own.x1 - own.x0) / 4), y: own.y0 + Math.min(1.5, (own.y1 - own.y0) / 4) };
   const cols = Math.min(8, Math.max(3, Math.round(w / 14.56)));
   const rows = Math.min(8, Math.max(3, Math.round(h / 14.56)));
   const cells = cols * rows;
@@ -1020,31 +1021,45 @@ function pinPosition(group: BoothGroup): { x: number; y: number } | null {
   };
 }
 
-// 地図に描くブースの四角。公式の会場マップから測った場所はまだないので、
-// 番号から割り出した目安（またはスマホで付けた目安）として点線で描く。
+// 地図に描くブースの四角。公式の会場マップから測った区画（data/booths.json）は全部、実線と看板で描く。
+// そこにないブース番号だけ、番号から割り出した目安（またはスマホで付けた目安）を点線で描く。
 const ROUGH_HALF = 4;
+const boothIds = (group: BoothGroup) => (group.boothNumber ?? "").split(/[・,、/\s]+/).filter(Boolean);
 function mapBooths(groups: BoothGroup[]): MapBooth[] {
-  return groups.flatMap((group) => {
+  const official = core.official();
+  const people = new Map<string, number>();
+  const rough: MapBooth[] = [];
+  for (const group of groups) {
+    const ids = boothIds(group).filter((id) => official.some((b) => b.id === id));
+    for (const id of ids) people.set(id, Math.max(people.get(id) ?? 0, group.maxLevel));
     const pos = pinPosition(group);
-    if (!pos || !group.boothNumber || groupHallId(group) === "EV") return [];
-    const r = ownBooth(group) ?? {
-      x0: pos.x - ROUGH_HALF,
-      y0: pos.y - ROUGH_HALF,
-      x1: pos.x + ROUGH_HALF,
-      y1: pos.y + ROUGH_HALF,
-    };
-    return [
-      {
-        id: group.boothNumber,
-        hall: groupHallId(group),
-        r: { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 },
-        lv: group.maxLevel,
-        people: true,
-        name: group.boothName,
-        rough: true,
-      },
-    ];
-  });
+    if (ids.length || !pos || !group.boothNumber || groupHallId(group) === "EV") continue;
+    const own = ownBooth(group);
+    rough.push({
+      id: group.boothNumber,
+      hall: groupHallId(group),
+      r: own
+        ? { x0: own.x0, y0: own.y0, x1: own.x1, y1: own.y1 }
+        : { x0: pos.x - ROUGH_HALF, y0: pos.y - ROUGH_HALF, x1: pos.x + ROUGH_HALF, y1: pos.y + ROUGH_HALF },
+      lv: group.maxLevel,
+      people: true,
+      name: group.boothName,
+      rough: true,
+    });
+  }
+  return [
+    ...official.map((b) => ({
+      id: b.id,
+      hall: b.hall,
+      r: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 },
+      lv: people.get(b.id) ?? 0,
+      people: people.has(b.id),
+      name: b.name,
+      rough: false,
+      exact: true,
+    })),
+    ...rough,
+  ];
 }
 
 interface FormState {
@@ -4109,6 +4124,15 @@ function VenueMap({
     return dirs[index] ?? "右";
   };
 
+  // 離れて見ているときは、押したホールを拡大する
+  const openHall = (id: string) => {
+    handleSelect(null);
+    const hall = core.venue().areas.find((a) => a.id === id);
+    if (!hall || near) return;
+    setPreset(null);
+    setFollow(false);
+    planRef.current?.fit(hall.x0 - 3, hall.y0 - 3, hall.x1 + 3, hall.y1 + 3);
+  };
   const planPins: PlanPin[] = pins.map(({ group, pos, beacon }) => {
             const selected = selectedGroup?.key === group.key;
             const meta = favMeta(group.maxLevel);
@@ -4347,19 +4371,14 @@ function VenueMap({
             setPreset(null);
             setFollow(false);
           }}
-          onBooth={(id, hall) =>
-            handleSelect(
-              effectivePlaced.find((g) => g.boothNumber === id && groupHallId(g) === hall)?.key ?? null,
-            )
-          }
-          onHall={(id) => {
-            handleSelect(null);
-            const hall = core.venue().areas.find((a) => a.id === id);
-            if (!hall || near) return;
-            setPreset(null);
-            setFollow(false);
-            planRef.current?.fit(hall.x0 - 3, hall.y0 - 3, hall.x1 + 3, hall.y1 + 3);
+          onBooth={(id, hall) => {
+            if (!near) return openHall(hall);
+            const group = effectivePlaced.find((g) => boothIds(g).includes(id) && groupHallId(g) === hall);
+            handleSelect(group?.key ?? null);
+            const b = core.official().find((o) => o.id === id);
+            if (!group && b) core.toast(`#${id} ${b.name}（出演の登録なし）`);
           }}
+          onHall={openHall}
         />
         <div
           data-map-control
@@ -4414,7 +4433,7 @@ function VenueMap({
         )}
       </div>
       <p className="mx-auto mt-1.5 max-w-3xl text-xs leading-relaxed text-[var(--dim)]">
-        建物とホールの位置は実際の地図どおり。<b>点線のブースは番号からの目安</b>で、本当の区画とは違います。ホールを押すと拡大します。
+        ブースの区画は、公式の会場マップから測った位置です（数mのずれあり）。点線は番号からの目安。ホールやブースを押すと拡大・社名が出ます。
       </p>
       <div
         className={`mt-3 rounded-[var(--radius)] border bg-[var(--surface)] px-3.5 py-3 ${
@@ -4627,7 +4646,7 @@ function VenueMap({
             <p className="mt-1.5 text-sm leading-relaxed text-[#86efac]">いま地図に出ているブースはありません。</p>
           )}
           <p className="mt-2 text-xs leading-relaxed text-[#86efac]">
-            距離と方向は、ピンの概算位置とGPSからの目安です（矢印はマップ上の方向）。見た済みのブースは反応一覧から外れます。
+            距離と方向は、ブースの位置とGPSからの目安です（矢印はマップ上の方向）。見た済みのブースは反応一覧から外れます。
           </p>
         </div>
       )}
@@ -4742,7 +4761,7 @@ function VenueMap({
       </div>
       <p className="mt-1 flex items-start gap-1.5 text-sm font-bold text-[var(--amber)]">
         <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-        ピンのホール内位置は、ブース番号順の格子配置による概算です（絞り込みで位置は動きません）。実際のブース位置とは異なる場合があります。メインステージのピンはイベントホールに立てています。
+        ピンは、公式の会場マップから測ったブースの右上に立てています。区画の分からないブースは番号からの目安です。メインステージのピンはイベントホールに立てています。
       </p>
 
       <p className="mt-1.5 text-center text-xs text-[var(--dim)]">
@@ -4829,7 +4848,7 @@ function VenueMap({
         <div className="sm:col-span-2">
           <p className="text-xs font-extrabold text-[var(--dim)]">ビーコンの建て方ルール</p>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs font-bold leading-relaxed text-[var(--dim)]">
-            <li>点線の四角は、ブース番号から割り出した目安の場所です（大きさは一律8m）。「場所を付ける」で付けた所は、その場所に出ます。</li>
+            <li>ブースの区画は公式の2027年会場マップから測りました（実測ではなく、数mのずれがあります）。点線の四角は、番号から割り出した目安の場所です。「場所を付ける」で付けた所は、その場所に出ます。</li>
             <li>重なったら★▲●が一番上、次にお気に入りの点、○？は下。全体表示では○？が小さい点に間引かれ、拡大すると戻ります。</li>
             <li>お気に入りはイベント時間外でも点で常時表示し、次の出番が○（1時間より先）か？（未発表）かを小さいバッジで示します。全部終了すると点は薄くなります。</li>
             <li>全員見た済みのブースは✓になり、レーダーの反応一覧から外れます。終了した通常ブースは消えます。</li>
@@ -4939,7 +4958,7 @@ function VenueMap({
         </a>{" "}
         の協力者。ホールの枠は建物と公式の寸法から描いた目安です。
         <br />
-        ピンのホール内位置は概算のため、当日は公式の会場マップでブース位置を確認してください。
+        ロゴは各社の商標で、ブースの目印として使っています。当日は公式の会場マップも確認してください。
       </p>
     </section>
   );
@@ -4957,7 +4976,7 @@ function PlaceButtons({ item }: { item: Item }) {
           3Dで見る
         </button>
       )}
-      {item.boothNumber && (
+      {item.boothNumber && !core.official().some((b) => item.boothNumber?.split(/[・,、/\s]+/).includes(b.id)) && (
         <button type="button" className={cls} onClick={() => core.place(item)}>
           <MapPin size={14} aria-hidden="true" />
           場所を付ける

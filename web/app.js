@@ -33,6 +33,7 @@ function save() {
 
 let base = { version: 1, appearances: [] };   // リポジトリのデータ＋取り込んだファイル
 let venueBase = { areas: [], booths: [], northDeg: 0 };
+let official = { booths: [], alias: {} };   // 公式の会場マップから測った区画（data/booths.json）
 let items = [], venue = venueBase, stale = false;
 let fix = null, sentFix = null, best = null, bestT = null, sentAt = 0, trail = [], count = 0, walked = 0, gpsErr = '';   // GPSの今の位置と、StopWatchへ送った位置
 const gps = new Gps(p => onFix(p), e => { gpsErr = e; log('GPS: ' + e); if (S.tab === 'home') renderTrial(); tell(); });
@@ -47,8 +48,10 @@ function rebuild() {
     venue = trialVenue(S.trial.geo);
     return;
   }
-  items = M.applyMine({ appearances: [...base.appearances, ...S.added] }, S.my).filter(i => !i.hide);
-  venue = { ...venueBase, booths: [...venueBase.booths.filter(b => !S.booths.some(m => m.id === b.id && m.hall === b.hall)), ...S.booths] };
+  items = M.applyMine({ appearances: [...base.appearances, ...S.added] }, S.my).filter(i => !i.hide).map(i => M.onMap(i, official));
+  // 区画の分かるブースは公式の場所を使う。StopWatchへも送るので、人の登録があるブースだけにする
+  const used = M.usedBooths(items, official), has = b => used.some(u => u.id === b.id);
+  venue = { ...venueBase, booths: [...used, ...[...venueBase.booths.filter(b => !S.booths.some(m => m.id === b.id)), ...S.booths].filter(b => !has(b))] };
 }
 function mine(it, patch) {
   // 編集で名前やブース名が変わっても探せるよう、元の名前を覚えておく
@@ -397,7 +400,7 @@ function setHere(id) { const l = { id, at: M.nowSec() }; if (S.trial) { gps.stop
 const where = {}; where.onclick = () => {
   const halls = venue.areas.filter(a => a.kind === 'hall');
   sheet('<h3>いまどこにいますか</h3><div class="halls num">' + halls.map(a => `<button data-h="${esc(a.id)}" class="${a.id === 'EV' ? 'long' : ''}" aria-pressed="${myLoc()?.id === a.id}">${a.id === 'EV' ? 'イベントホール' : esc(a.id)}</button>`).join('') + '</div>'
-    + (venue.booths.length ? '<p class="quiet">場所を付けたブース</p><div class="halls num">' + venue.booths.map(b => `<button data-h="${esc(b.id)}" aria-pressed="${myLoc()?.id === b.id}">#${esc(b.id)}</button>`).join('') + '</div>' : '')
+    + (venue.booths.length ? '<p class="quiet">場所の分かるブース</p><div class="halls num">' + venue.booths.map(b => `<button data-h="${esc(b.id)}" aria-pressed="${myLoc()?.id === b.id}">#${esc(b.id)}</button>`).join('') + '</div>' : '')
     + '<p class="quiet">選んだホールの真ん中を現在地として、方向と距離を計算します（目安）。屋内のGPSは大きくずれるため、会場では使っていません。</p>' + (S.trial ? '' : '<button class="btn wide" data-trial>会場の外でGPSを試す</button>'));
   $('sheetBody').onclick = e => { const b = e.target.closest('[data-h]'); if (b) setHere(b.dataset.h); else if (e.target.closest('[data-trial]')) { $('sheet').close(); startTrial(); } };
 };
@@ -535,7 +538,8 @@ function combine() {
 }
 async function load() {
   const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); stale ||= r.headers.get('x-from-cache') === '1'; return r.json(); };
-  const [a, v] = await Promise.allSettled([get('../data/appearances.json'), get('../data/venue.json')]);
+  const [a, v, b] = await Promise.allSettled([get('../data/appearances.json'), get('../data/venue.json'), get('../data/booths.json')]);
+  if (b.status === 'fulfilled') official = b.value;
   if (v.status === 'fulfilled') venueBase = { booths: [], ...v.value };
   if (a.status === 'fulfilled') repo = M.checkData(a.value);
   if (a.status === 'rejected' || v.status === 'rejected') { log('データを読めませんでした'); toast('出演データを読めませんでした。電波のある所で一度開いてください'); }
@@ -565,7 +569,7 @@ export const core = {
   ready: new Promise(r => { loaded = r; }),
   subscribe: f => { listeners.add(f); return () => listeners.delete(f); }, version: () => version,
   onGo: () => {}, onPin: () => {},      // Reactが入れる: 画面を切り替える / 3D地図のビーコンが押された
-  items: () => items, venue: () => venue, basemap: () => basemap, pill: () => pill, trial: () => !!S.trial, endTrial: () => endTrial(), view: () => S.view, placing: () => !!placing, stale: () => stale,
+  items: () => items, venue: () => venue, official: () => S.trial ? [] : official.booths, basemap: () => basemap, pill: () => pill, trial: () => !!S.trial, endTrial: () => endTrial(), view: () => S.view, placing: () => !!placing, stale: () => stale,
   sel: () => sel && venue.areas.find(a => a.id === sel) || null, pick, inHall, go, show, redraw: () => render(),
   where: () => { const r = here()?.rect; return { name: r ? areaName(r) : '', id: r?.id || '', hall: r?.hall || r?.id || '' }; }, askWhere: () => where.onclick(), setHere,
   away: it => { const h = here(), p = M.placeOf(it, venue); if (!h || !p) return ''; const b = M.bearing(h, p, venue.northDeg); return b.dist < 15 ? 'すぐ近く' : `${M.compass(b.deg)}へ約${M.distText(b.dist)}`; },

@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
 const out = process.argv[2], root = new URL('../../', import.meta.url).pathname;
-const gray = await readFile(new URL('../icon-192.png', import.meta.url)), types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', webmanifest: 'application/manifest+json' };
+const gray = await readFile(new URL('../icon-192.png', import.meta.url)), types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', webmanifest: 'application/manifest+json' };
 const srv = createServer(async (q, r) => { let f = decodeURI(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; try { const b = await readFile(root + f); r.writeHead(200, { 'content-type': types[f.split('.').pop()] || 'text/plain' }).end(b); } catch { r.writeHead(404).end(); } });
 await new Promise(r => srv.listen(0, r));
 const N = JSON.parse(await readFile(root + 'data/appearances.json')).appearances.length;
@@ -62,10 +62,10 @@ assert.equal((await favs0()), 4); ok('推しを選ぶ・検索（お気に入り
 await tab('plan'); await shot('06_plan', true); await tab('schedule'); await shot('06_schedule', true); ok('作戦とスケジュールが出る');
 // 時間・場所を直すと本体にも届く
 await tab('list'); await page.click(`${rows} > button >> nth=0`); await shot('07_detail'); await page.click(`${rows} [aria-label$="を編集"] >> nth=0`);
-await page.selectOption('[aria-label="出演日"]', '2027-01-15'); await page.fill('[aria-label="登場・開始時刻"]', '11:30'); await page.fill('[aria-label="ホール"]', 'ホール5'); await page.fill('[aria-label="ブース番号"]', '555'); await shot('08_edit'); await page.click('button:has-text("更新する")');
+await page.selectOption('[aria-label="出演日"]', '2027-01-15'); await page.fill('[aria-label="登場・開始時刻"]', '11:30'); await page.fill('[aria-label="ホール"]', 'ホール5'); await page.fill('[aria-label="ブース番号"]', '599'); await shot('08_edit'); await page.click('button:has-text("更新する")');
 await page.waitForTimeout(900); await synced(); assert.ok((await seenOnWatch(/\|中5\|5\|1\|/)).length > 0); ok('時間・場所を直すと本体に届く');
 // ブースの場所を付ける
-await find('555'); if (!await page.locator('button:has-text("場所を付ける")').count()) await page.click(`${rows} > button >> nth=0`); await page.click('button:has-text("場所を付ける")'); await page.waitForTimeout(400); await shot('09_place');
+await find('599'); if (!await page.locator('button:has-text("場所を付ける")').count()) await page.click(`${rows} > button >> nth=0`); await page.click('button:has-text("場所を付ける")'); await page.waitForTimeout(400); await shot('09_place');
 const before = await seenOnWatch(/^I/); await page.locator('#map [data-hall="5"] > rect').click({ position: { x: 30, y: 120 } }); await page.waitForTimeout(900); await synced(); assert.notDeepEqual(await seenOnWatch(/^I/), before); ok('ブースの場所を付けると本体の位置が変わる');
 await nav('list'); await find(''); await tab('real'); await page.click('#rail [data-h="1"]'); assert.match(await page.textContent('#homeTitle'), /ホール1/); await page.waitForTimeout(700); await shot('10_hall', true); await page.click('#hereBtn'); await page.waitForTimeout(900); await synced(); assert.equal(JSON.parse((await cmd('R'))[0].slice(2)).area, '1'); await page.click('#rail [data-h="1"]'); ok('地図から現在地を変えると本体も変わる');
 await tab('list'); await find('AUTOWAY'); await page.click(`${rows} > button >> nth=0`); await page.click('button:has-text("3Dで見る")'); await page.waitForTimeout(1800); assert.match(await page.textContent('#homeTitle'), /ホール11/); await shot('10c_find'); await page.evaluate(() => [...document.querySelectorAll('.m3pin')].find(e => /AUTOWAY/.test(e.getAttribute('aria-label'))).click()); assert.match(await page.textContent('[aria-label$="詳細ポップアップ"]'), /AUTOWAY/); await page.click('button:has-text("詳しく")'); await shot('10d_sheet'); await page.click('[aria-label="詳しい詳細を閉じる"]'); await page.click('[aria-label="ポップアップを閉じる"]'); ok('3Dの上のビーコンから、その人の詳細が開く');

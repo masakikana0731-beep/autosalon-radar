@@ -1,6 +1,7 @@
 // 実際の地図と、その上に立てた3Dの会場。描くのは MapLibre GL（vendor/ に同梱、BSD-3-Clause）。
 // 会場の形は手元のデータだけで作るので、電波がなくても出る。下に敷く地図は読めたときだけ。
 import { SITE, toLngLat, place, ring, heightOf, baseToGeo } from './venue3d.js';
+import { sign, loadLogos, zone } from './signs.js';
 const OFM = 'https://tiles.openfreemap.org/', GSI = 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg';
 const STORE = 'autosalon-map-1', KEEP = 500;
 const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
@@ -32,6 +33,11 @@ async function keep({ url, type }, ctl) {
 
 // 3D地図は、近づくと屋根が下がって中のブースが見える。まわりの建物も一緒に下げる（会場の建物が中を隠すため）。v は離れているときの高さ、low は近づいたときの高さ
 const OPEN = [16.5, 17.3], opening = (v, low) => ['interpolate', ['linear'], ['zoom'], OPEN[0], v, OPEN[1], low];
+// 看板は床に貼った絵なので、地図と同じ割合で大きくなる。小さいブースの看板は近づいてから出す
+const perM = z => 2 ** z / (78271.517 * Math.cos(SITE.lat * Math.PI / 180));
+const SIGNS = [['big', 150, 1e9, 14.4], ['mid', 45, 150, 16.2], ['small', 0, 45, 17]];
+const signLayers = (from, flat) => SIGNS.map(([id, lo, hi, z]) => ({ id: 'sign' + id, type: 'symbol', source: 'signs', minzoom: Math.max(from, z), filter: ['all', ['>=', ['get', 'a'], lo], ['<', ['get', 'a'], hi]],
+  layout: { 'icon-image': ['get', 'img'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-padding': 0, 'icon-size': ['interpolate', ['exponential', 2], ['zoom'], 14, ['*', ['get', 'q'], perM(14)], 22, ['*', ['get', 'q'], perM(22)]], 'icon-rotation-alignment': flat, 'icon-pitch-alignment': flat, 'icon-rotate': flat === 'map' ? SITE.up : 0 } }));
 const LAND = ['#eceae3', '#262a31'];
 const FONT = ['Noto Sans Regular'], NAME = ['coalesce', ['get', 'name:ja'], ['get', 'name']];
 const tone = dark => dark ? { green: '#2c3b2d', water: '#1b4a63', road: '#4d5460', big: '#7d8492', rail: '#8f96a4', bld: '#4a505b', text: '#e6e8ec', halo: '#1a1d22' }
@@ -71,7 +77,7 @@ function textImage(id, look) {
   let name = b || ''; while (wide(name, f2) > 92) name = name.slice(0, -2) + '…';
   const w = Math.ceil(Math.max(wide(a, f1), wide(name, f2))) + pad * 2, h = (a ? size + 3 : 0) + (name ? 13 : 0) + 4;
   c.width = w * R; c.height = h * R; x.scale(R, R); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-  const draw = (t, f, y) => { if (!t) return; x.font = f; x.lineWidth = 3.5; x.strokeStyle = look.halo; x.strokeText(t, w / 2, y); x.fillStyle = lv > 0 ? look['f' + lv] : look.text; x.fillText(t, w / 2, y); };
+  const draw = (t, f, y) => { if (!t) return; x.font = f; x.lineWidth = 3.5; x.strokeStyle = look.halo; x.strokeText(t, w / 2, y); x.fillStyle = hall && +a ? zone(a)[+look.dark] : lv > 0 ? look['f' + lv] : look.text; x.fillText(t, w / 2, y); };
   draw(a, f1, size / 2 + 3); draw(name, f2, h - 8);
   return [x.getImageData(0, 0, c.width, c.height), { pixelRatio: R }];
 }
@@ -93,15 +99,15 @@ export class Map3D {
       container: this.box, center: toLngLat(-20, 90), zoom: 14.9, pitch: this.plan ? 0 : 55, bearing: SITE.up, minZoom: 12, maxZoom: this.plan ? 21.5 : 20.5, maxPitch: this.plan ? 0 : 70, dragRotate: !this.plan, pitchWithRotate: !this.plan, attributionControl: false,
       localIdeographFontFamily: 'system-ui, "Noto Sans JP", sans-serif',
       locale: { 'GeolocateControl.FindMyLocation': '実際の現在地（GPS）を出す', 'GeolocateControl.LocationNotAvailable': '現在地が分かりません' },
-      style: { version: 8, glyphs: 'keep://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', light: { anchor: 'viewport', position: [1.3, 210, 40], intensity: .35 }, sources: Object.fromEntries(['halls', 'booths', 'names', 'me'].map(k => [k, { type: 'geojson', data: fc([]) }])),
+      style: { version: 8, glyphs: 'keep://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', light: { anchor: 'viewport', position: [1.3, 210, 40], intensity: .35 }, sources: Object.fromEntries(['halls', 'booths', 'signs', 'names', 'me'].map(k => [k, { type: 'geojson', data: fc([]) }])),
         layers: [{ id: 'bg', type: 'background', paint: { 'background-color': bg } },
 ...(this.plan ? this.#planLayers(look === 'd') : [
           { id: 'halls', type: 'fill-extrusion', source: 'halls', paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': opening(['get', 'h'], .6), 'fill-extrusion-opacity': .93 } },
           { id: 'booths', type: 'fill-extrusion', source: 'booths', minzoom: OPEN[0], paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-base': .6, 'fill-extrusion-height': opening(.6, ['get', 'h']), 'fill-extrusion-opacity': .9 } },
-          { id: 'names', type: 'symbol', source: 'names', minzoom: 18, filter: ['==', ['get', 'k'], 'booth'], layout: { 'icon-image': ['get', 'num'], 'icon-pitch-alignment': 'viewport' } }])] },
+          { id: 'names', type: 'symbol', source: 'names', minzoom: 18, filter: ['==', ['get', 'k'], 'booth'], layout: { 'icon-image': ['get', 'num'], 'icon-pitch-alignment': 'viewport' } }, ...signLayers(OPEN[1] - .3, 'map')])] },
     });
-    const m = this.#m; this.dark = look === 'd';
-    const c = tone(this.dark); this.look = { text: c.text, halo: c.halo, f1: css('--f1'), f2: css('--f2'), f3: css('--f3') };
+    const m = this.#m; loadLogos().then(() => { if (!this.#dead && this.#data) { this.#sig = ''; this.#signOf.clear(); this.update(this.#data); } }); this.dark = look === 'd';
+    const c = tone(this.dark); this.look = { dark: this.dark, text: c.text, halo: c.halo, f1: css('--f1'), f2: css('--f2'), f3: css('--f3') };
     m.addControl(new gl.AttributionControl({ compact: false }), 'bottom-left');
     m.on('styleimagemissing', e => { if (/^(hall|booth)\|/.test(e.id) && !m.hasImage(e.id)) m.addImage(e.id, ...textImage(e.id, this.look)); });
     if (this.plan) {
@@ -131,11 +137,12 @@ export class Map3D {
     return [
       { id: 'halls', type: 'fill', source: 'halls', paint: { 'fill-color': ['get', 'c'], 'fill-opacity': .8 } },
       { id: 'hallsedge', type: 'line', source: 'halls', paint: { 'line-color': line, 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 1.2, 20, 5] } },
-      { id: 'hallnames', type: 'symbol', source: 'names', filter: ['==', ['get', 'k'], 'hall'], layout: { 'icon-image': ['get', 'num'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, .5, 17, 1.6] }, paint: { 'icon-opacity': ['interpolate', ['linear'], ['zoom'], 16, .55, 18, .22] } },
-      { id: 'booths', type: 'fill', source: 'booths', paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['case', rough, .18, .55] } },
+      { id: 'hallnames', type: 'symbol', source: 'names', filter: ['==', ['get', 'k'], 'hall'], layout: { 'icon-image': ['get', 'num'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, .45, 17, 1.1] } },
+      { id: 'booths', type: 'fill', source: 'booths', paint: { 'fill-color': ['get', 'c'], 'fill-opacity': ['case', rough, .18, .9] } },
       { id: 'boothsedge', type: 'line', source: 'booths', filter: exact, paint: edge },
       { id: 'boothsrough', type: 'line', source: 'booths', filter: rough, paint: { ...edge, 'line-dasharray': [2.5, 1.5] } },
-      { id: 'boothsel', type: 'line', source: 'booths', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': css('--act'), 'line-width': 4 } },
+      ...signLayers(0, 'viewport'),
+      { id: 'boothsel', type: 'line', source: 'booths', filter: ['in', ['get', 'id'], ['literal', []]], paint: { 'line-color': css('--act'), 'line-width': 4 } },
       { id: 'me', type: 'fill', source: 'me', paint: { 'fill-color': '#1a73e8', 'fill-opacity': .16, 'fill-outline-color': '#1a73e8' } },
       { id: 'names', type: 'symbol', source: 'names', minzoom: 17.3, maxzoom: 18.6, filter: ['==', ['get', 'k'], 'booth'], layout: { 'icon-image': ['get', 'num'], 'icon-anchor': ['get', 'at'], 'icon-offset': ['case', ['==', ['get', 'at'], 'top'], ['literal', [0, 13]], ['literal', [0, 0]]], 'symbol-sort-key': ['get', 'order'] } },
       { id: 'fullnames', type: 'symbol', source: 'names', minzoom: 18.6, filter: ['==', ['get', 'k'], 'booth'], layout: { 'icon-image': ['get', 'full'], 'icon-anchor': ['get', 'at'], 'icon-offset': ['case', ['==', ['get', 'at'], 'top'], ['literal', [0, 13]], ['literal', [0, 0]]], 'symbol-sort-key': ['get', 'order'] } },
@@ -170,18 +177,24 @@ export class Map3D {
       for (const l of groundLayers(this.dark)) m.addLayer(l, 'halls');
     }
   }
-  // halls: [{id, r, label, here, sel, temp, count, top, names, total}]  booths: [{id, hall, r, lv, people, name, rough}]
+  // halls: [{id, r, label, here, sel, temp, count, top, names, total}]
+  // booths: [{id, hall, r, lv, people, name, exact: 公式マップから測った区画（看板を貼る）, rough: 番号からの目安（点線）}]
   update(d) {
     this.#data = d; if (!this.ready) return;
     const sig = JSON.stringify([d.halls, d.booths]); if (sig === this.#sig) return; this.#sig = sig;
     const gl = maplibregl, color = h => css(h.here ? '--here' : h.sel ? '--sel3' : h.temp ? '--temp3' : '--bay');
     const poly = (c, properties) => ({ type: 'Feature', properties, geometry: { type: 'Polygon', coordinates: [c] } });
     this.#m.getSource('halls').setData(fc(d.halls.map(h => poly(ring(h.r, 1), { id: h.id, c: color(h), h: heightOf(h.id) + (h.sel ? 8 : 0) }))));
-    const paint = b => b.lv ? css('--f' + b.lv) : b.people ? css('--act') : this.dark ? '#8d95a3' : '#8a93a0';
-    this.#m.getSource('booths').setData(fc(d.booths.map(b => poly(ring(b.r), { id: b.id, hall: b.hall, rough: !!b.rough, c: paint(b), h: b.people ? 6 : 4 }))));
+    const paint = b => b.lv ? css('--f' + b.lv) : b.people ? css('--act') : b.exact ? (this.dark ? '#59606d' : '#cfd3da') : this.dark ? '#8d95a3' : '#8a93a0';
+    this.#m.getSource('booths').setData(fc(d.booths.map(b => poly(ring(b.r), { id: b.id, hall: b.hall, rough: !!b.rough, c: paint(b), h: b.people ? 2.4 : 1.6 }))));
     const spot = (r, properties) => ({ type: 'Feature', properties, geometry: { type: 'Point', coordinates: toLngLat(...place((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)) } });
-    this.#m.getSource('names').setData(fc([...(this.plan ? d.halls.map(h => spot(h.r, { k: 'hall', num: `hall|0|${h.label}|` })) : []),
-      ...d.booths.map(b => spot(b.r, { k: 'booth', num: `booth|${b.lv}|${b.id}|`, full: `booth|${b.lv}|${b.id}|${b.name}`, at: b.people ? 'top' : 'center', order: -(b.people ? 1 + b.lv : 0) }))]));
+    this.#m.getSource('names').setData(fc([...(this.plan ? d.halls.map(h => spot(+h.id >= 9 ? { ...h.r, x0: h.r.x0 - 26, x1: h.r.x0 } : +h.id ? { ...h.r, y0: h.r.y1, y1: h.r.y1 + 26 } : h.r, { k: 'hall', num: `hall|0|${h.label}|` })) : []),
+      ...d.booths.filter(b => !b.exact).map(b => spot(b.r, { k: 'booth', num: `booth|${b.lv}|${b.id}|`, full: `booth|${b.lv}|${b.id}|${b.name}`, at: b.people ? 'top' : 'center', order: -(b.people ? 1 + b.lv : 0) }))]));
+    this.#m.getSource('signs').setData(fc(d.booths.filter(b => b.exact).map(b => {
+      let g = this.#signOf.get(b.id);
+      if (!g) { g = sign(b, this.dark); const k = 'sign|' + b.id; if (this.#m.hasImage(k)) this.#m.removeImage(k); this.#m.addImage(k, g.data); g = { q: g.q }; this.#signOf.set(b.id, g); }
+      return spot(b.r, { img: 'sign|' + b.id, q: g.q, a: (b.r.x1 - b.r.x0) * (b.r.y1 - b.r.y0) });
+    })));
     if (this.plan) return;
     for (const h of d.halls) {
       let k = this.#marks.get(h.id);
@@ -213,7 +226,7 @@ export class Map3D {
     for (const key of left) { this.#pins.get(key).mk.remove(); this.#pins.delete(key); }
     this.#lift();
   }
-  #pinsDone = null; #near = null; #spots = new Map(); #me = null;
+  #pinsDone = null; #near = null; #signOf = new Map(); #spots = new Map(); #me = null;
   // 会場図のビーコン。中身は画面側が描き、ここでは地図の上の場所だけを決める  l: [{key, x, y, z, el}]
   place(l) {
     const left = new Set(this.#spots.keys());
@@ -225,7 +238,7 @@ export class Map3D {
     }
     for (const key of left) { this.#spots.get(key).remove(); this.#spots.delete(key); }
   }
-  selectBooth(id) { if (this.ready) this.#m.setFilter('boothsel', ['==', ['get', 'id'], id || '']); }
+  selectBooth(id) { if (this.ready) this.#m.setFilter('boothsel', ['in', ['get', 'id'], ['literal', id ? id.split('・') : []]]); }
   // 現在地（GPS）の点と、誤差の円
   me(p) {
     if (!this.ready) return;

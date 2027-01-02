@@ -80,4 +80,17 @@ const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i
 const big = bm.layers.building.filter(p => size(p) > 9000);
 for (const a of ven.areas.filter(a => a.kind === 'hall' && a.id !== 'EV')) for (const [x, y] of [[a.x0 + 3, a.y0 + 3], [a.x1 - 3, a.y0 + 3], [a.x0 + 3, a.y1 - 3], [a.x1 - 3, a.y1 - 3]]) assert.ok(big.some(p => inside(p, x, y)), `ホール${a.id} (${x},${y})`);
 assert.ok(V.baseToGeo(bm).features.every(f => f.geometry.coordinates.flat(3).every(Number.isFinite))); ok('ホール1〜11が、実際の地図の建物の中に収まる');
+// 公式の会場マップから測ったブース: 重ならず、番号のホールのあたりにあり、出演者と結びつくか
+const off = read('booths.json'), zone = Object.fromEntries(ven.areas.map(a => [a.id, a])), over = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > .6 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > .6;
+assert.equal(new Set(off.booths.map(b => b.id)).size, off.booths.length);
+for (const [i, b] of off.booths.entries()) {
+  const h = zone[b.hall], [x, y] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+  assert.ok(x > h.x0 - 3 && x < h.x1 + 3 && y > h.y0 - 3 && y < h.y1 + 3, `${b.id} ${b.name}`); assert.ok(off.booths.slice(0, i).every(o => !over(o, b)), `重なり ${b.id}`);
+}
+const placed = M.applyMine(data, {}).map(i => M.onMap(i, off)), used = M.usedBooths(placed, off), v3 = { ...ven, booths: used };
+for (const [name, id] of Object.entries(off.alias)) for (const i of placed.filter(i => i.boothName === name)) assert.equal(i.boothNumber, id);
+assert.ok(placed.filter(i => i.boothNumber).every(i => M.placeOf(i, v3)?.booth));
+await push(enc({ venue: v3, appearances: M.watchItems(placed) })); assert.equal(last(await cmd('L')).st, 'ok'); const far = (await cmd('S ' + M.epochJst('2027-01-15', '10:04'))).map(l => l.slice(2).split('|')); c = 0;
+for (const [id, , , , , has, x, y] of far) { const p = M.placeOf(placed.find(i => i.id === +id), v3); assert.equal(has === '1', !!p); if (p) { assert.ok(Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1); c++; } }
+ok(`公式の区画${off.booths.length}か所: 重なりなし、出演のある${used.length}ブースは本体でも同じ場所（${c}人）`);
 p.stdin.end(); console.log('全部通りました');
