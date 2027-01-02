@@ -1,0 +1,3477 @@
+[
+ {
+  "ids": [
+   "101"
+  ],
+  "name": "OHAJIKI",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "102"
+  ],
+  "name": "SIGNET",
+  "url": "http://www.signettools-jp.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "103"
+  ],
+  "name": "KARZ",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "104"
+  ],
+  "name": "REDTREE",
+  "url": "https://redtree.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "105"
+  ],
+  "name": "株式会社タカヒロ",
+  "url": "http://takahiro-inc.com/d-cup/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "106"
+  ],
+  "name": "株式会社エクセディ",
+  "url": "https://www.exedy-racing.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "107"
+  ],
+  "name": "FUJITSUBO",
+  "url": "https://www.fujitsubo.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "108"
+  ],
+  "name": "BLITZ",
+  "url": "https://www.blitz.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "109"
+  ],
+  "name": "TRUST",
+  "url": "http://www.trust-power.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "110"
+  ],
+  "name": "HKS",
+  "url": "https://www.hks-power.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "112"
+  ],
+  "name": "RE雨宮",
+  "url": "https://www.re-amemiya.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "取れない",
+  "reason": "ロゴ候補がページ内に見つからない（題名: ＲＥ雨宮オフィシャルサイト）"
+ },
+ {
+  "ids": [
+   "113",
+   "920"
+  ],
+  "name": "MR.HIRO CAR STUDIO",
+  "url": "http://mrhiro-jdm.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "114"
+  ],
+  "name": "RE雨宮 Overseas Division",
+  "url": "https://www.re-amemiya.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "取れない",
+  "reason": "ロゴ候補がページ内に見つからない（題名: ＲＥ雨宮オフィシャルサイト）"
+ },
+ {
+  "ids": [
+   "115"
+  ],
+  "name": "プロジェクトミュー",
+  "url": "https://www.project-mu.co.jp/ja/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "116"
+  ],
+  "name": "小倉クラッチ/ROOKIE Racing/HALsprings",
+  "url": "https://www.oguraclutch.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "117"
+  ],
+  "name": "VARIS",
+  "url": "https://www.varis.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "118"
+  ],
+  "name": "アップガレージ",
+  "url": "https://www.upgarage.com/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "119"
+  ],
+  "name": "ロッソモデロ",
+  "url": "http://www.rossomodello.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "120"
+  ],
+  "name": "イングス",
+  "url": "https://www.ings-net.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "121"
+  ],
+  "name": "AutoExe",
+  "url": "http://www.autoexe.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "122"
+  ],
+  "name": "横浜ゴム",
+  "url": "http://www.y-yokohama.com/product/tire/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "151",
+   "152"
+  ],
+  "name": "Rotary Exhibition 2027",
+  "url": "https://satisfaction-service-r.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "153"
+  ],
+  "name": "ノガミプロジェクト ノプロ",
+  "url": "http://www.nopro.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "154"
+  ],
+  "name": "LEG MOTOR SPORT",
+  "url": "https://www.leg-sport.com/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "取れない",
+  "reason": "ページ内の候補が別物（YouTubeの印）だけ"
+ },
+ {
+  "ids": [
+   "201"
+  ],
+  "name": "メイクアップ",
+  "url": "http://www.makeupcoltd.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "202"
+  ],
+  "name": "EURO SPORTS",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "203"
+  ],
+  "name": "くるまのイラスト林部研一",
+  "url": "http://ken1hayashibe.shop-pro.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "204",
+   "206",
+   "257"
+  ],
+  "name": "株式会社レイズ",
+  "url": "http://www.rayswheels.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "205"
+  ],
+  "name": "芝ライニングジャパン株式会社",
+  "url": "http://shiba-japan.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "207"
+  ],
+  "name": "MOTUL",
+  "url": "http://www.motul.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "208"
+  ],
+  "name": "YOKOHAMA WHEEL",
+  "url": "https://yokohamawheel.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "209"
+  ],
+  "name": "(株)Kansaiサービス",
+  "url": "https://www.kansaisv.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "210",
+   "260"
+  ],
+  "name": "ROHAN IZAWA ART DESIGN",
+  "url": "http://rohan-izawa.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "211"
+  ],
+  "name": "株式会社阿部商会",
+  "url": "https://abeshokai.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "212"
+  ],
+  "name": "TOP SECRET",
+  "url": "https://topsecret-jpn.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "213"
+  ],
+  "name": "橋本コーポレーション",
+  "url": "https://www.h-c.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "214"
+  ],
+  "name": "ホシノインパル",
+  "url": "https://www.impul.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "215"
+  ],
+  "name": "CREWCH★クルウチ",
+  "url": "https://crewch.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "251"
+  ],
+  "name": "サーキット&ドリームス CLR",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "252"
+  ],
+  "name": "サンクチュアリ",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "253"
+  ],
+  "name": "オートサービスカンキ",
+  "url": "https://www.a-s-kanki.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "254"
+  ],
+  "name": "CLEIB",
+  "url": "http://www.cleib9012.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "255"
+  ],
+  "name": "ESB/PANDORA",
+  "url": "http://www.esb-style.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "256"
+  ],
+  "name": "SPEED FORME",
+  "url": "http://speedforme.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "258"
+  ],
+  "name": "筑波研究学園専門学校",
+  "url": "http://tist.ac.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "259"
+  ],
+  "name": "国際情報工科自動車大学校",
+  "url": "http://wiz.ac.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "261"
+  ],
+  "name": "KW automotive",
+  "url": "https://www.kwsuspensions.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "262"
+  ],
+  "name": "T.R.A KYOTO",
+  "url": "http://www.tra-kyoto.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "301"
+  ],
+  "name": "KIMBLADE JAPAN",
+  "url": "https://kimblade.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "302"
+  ],
+  "name": "リスロン",
+  "url": "https://rislone.com/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "303"
+  ],
+  "name": "ガリバー",
+  "url": "http://www.gulliver-inc.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "304"
+  ],
+  "name": "OPTION/G-WORKS/REVSPEED/STYLEWAGON",
+  "url": "https://san-ei-corp.co.jp/",
+  "via": "発行元の株式会社三栄の公式サイト",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "305"
+  ],
+  "name": "4×4 Engineering Service Inc",
+  "url": "http://www.4x4es.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "306"
+  ],
+  "name": "カヤバ株式会社",
+  "url": "https://www.kyb.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "307"
+  ],
+  "name": "レイル",
+  "url": "http://www.laile.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "308"
+  ],
+  "name": "MOMO JAPAN",
+  "url": "https://www.momojapan.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "309"
+  ],
+  "name": "エンケイ株式会社",
+  "url": "https://www.enkei.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "310",
+   "311",
+   "312",
+   "313"
+  ],
+  "name": "ENDLESS",
+  "url": "https://www.endless-sport.co.jp/",
+  "via": "会社名のドメイン",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "314"
+  ],
+  "name": "DTESYSTEM JAPAN / Smart",
+  "url": "http://www.smart-div.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "315"
+  ],
+  "name": "フォルテック株式会社",
+  "url": "http://www.fortec-oil.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "316"
+  ],
+  "name": "edirb",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "317"
+  ],
+  "name": "BRIDE",
+  "url": "https://bride-jp.com/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "318"
+  ],
+  "name": "株式会社オクヤマ",
+  "url": "https://www.carbing.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "取れない",
+  "reason": "curl 28: curl: (28) Connection timed out after 8009 milliseconds"
+ },
+ {
+  "ids": [
+   "319"
+  ],
+  "name": "CRIMSON, INC.",
+  "url": "http://www.crimson-inc.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "320"
+  ],
+  "name": "DAISHIN×C-WEST",
+  "url": "https://www.c-west.co.jp/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "取れない",
+  "reason": "ロゴ候補がページ内に見つからない（題名: エアロパーツの開発、製造、レーシングギアはC-WEST（AiM LDL正規代理店） | GTウイング）"
+ },
+ {
+  "ids": [
+   "321",
+   "322"
+  ],
+  "name": "Axellauto",
+  "url": "http://www.axellauto.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "323"
+  ],
+  "name": "RACING GEAR",
+  "url": "https://www.racinggear.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "324"
+  ],
+  "name": "FUCHS/フックス(オイル)",
+  "url": "https://www.fuchs.com/jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "325",
+   "326"
+  ],
+  "name": "TONE ALPHA",
+  "url": "https://www.tone-alpha.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "327"
+  ],
+  "name": "エイチ・ピー・アイ",
+  "url": "http://www.hpi.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "328"
+  ],
+  "name": "HPI Co., Ltd.",
+  "url": "http://www.hpi.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "329"
+  ],
+  "name": "トピー実業株式会社",
+  "url": "http://topyep-apdwheels.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "330"
+  ],
+  "name": "株式会社アバ",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "331",
+   "332"
+  ],
+  "name": "CARBON-izm",
+  "url": "https://www.carbon-izm.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "333"
+  ],
+  "name": "WorksBell",
+  "url": "http://www.worksbell.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "334"
+  ],
+  "name": "(一社)NAPAC",
+  "url": "https://www.napac.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "335",
+   "337"
+  ],
+  "name": "CUSCO",
+  "url": "https://www.cusco.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "336"
+  ],
+  "name": "WinmaX",
+  "url": "http://www.winmax.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "339"
+  ],
+  "name": "ブリヂストン",
+  "url": "https://www.bridgestone.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "351"
+  ],
+  "name": "株式会社Kamiwaza-Japan",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "352"
+  ],
+  "name": "クルマドーカスタムファクトリー",
+  "url": "https://www.kurumadoh-custom.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "353"
+  ],
+  "name": "坂口夏月 Rx-7",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイト欄がInstagramだけ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "354"
+  ],
+  "name": "Mスポーツ",
+  "url": "https://aeroparts.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "355"
+  ],
+  "name": "AERO OVER",
+  "url": "https://k-factory.ne.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "356"
+  ],
+  "name": "ガゼルパンチ",
+  "url": "https://www.whaleunit.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "357"
+  ],
+  "name": "カーボンファクトリーケプラ",
+  "url": "http://kepla.net/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "358"
+  ],
+  "name": "STAR",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "359"
+  ],
+  "name": "MARVELOUS",
+  "url": "http://marvelous55.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "360"
+  ],
+  "name": "株式会社CSオートディーラー",
+  "url": "http://www.csauto.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "361"
+  ],
+  "name": "KADDIS/ELFORD",
+  "url": "https://roadhouse.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "401"
+  ],
+  "name": "イグニッションモデル",
+  "url": "http://ig-model.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "402"
+  ],
+  "name": "FOREST",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "403"
+  ],
+  "name": "ミニカーショップ ルット",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "404"
+  ],
+  "name": "ワールドマーケット",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "405"
+  ],
+  "name": "株式会社エアージェイ",
+  "url": "http://www.air-j.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "406"
+  ],
+  "name": "KAZAMA INDUSTRIES×huf",
+  "url": "https://kazamaauto.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "407"
+  ],
+  "name": "326POWER",
+  "url": "https://www.326power.com/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "408"
+  ],
+  "name": "WISESQUARE",
+  "url": "https://wisesquare.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "409"
+  ],
+  "name": "Qtap/Bloomjapan",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "410"
+  ],
+  "name": "VERTEX JAPAN/TandE co.,Ltd",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "411"
+  ],
+  "name": "GP SPORTS / GARASI DRIFT / VITOUR TIRE",
+  "url": "http://www.gpsports-gallery.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "412"
+  ],
+  "name": "ALESS/ROZEL",
+  "url": "http://www.aless-group.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "413"
+  ],
+  "name": "URAS",
+  "url": "https://uras.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "414"
+  ],
+  "name": "ONYXHIELD",
+  "url": "https://www.raynofilm.com/paint-protection-film/onyxhield",
+  "via": "製造元Raynoの製品ページ（日本向けの公式サイトは未確認）",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "415"
+  ],
+  "name": "Ottocast",
+  "url": "http://ottocast.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "416"
+  ],
+  "name": "Number7 Racing Products",
+  "url": "http://lb-number7.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "417"
+  ],
+  "name": "BLACK PEACH",
+  "url": "https://blackpeach3030.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "418"
+  ],
+  "name": "デルタダイレクト",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "419"
+  ],
+  "name": "Rowen",
+  "url": "http://www.rowen.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "420"
+  ],
+  "name": "エーウィン",
+  "url": "http://a-win.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "421"
+  ],
+  "name": "DPLS",
+  "url": "http://www.dplslosangeles.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "422"
+  ],
+  "name": "A'PEXi",
+  "url": "https://www.apexi.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "423"
+  ],
+  "name": "ダンロップ",
+  "url": "https://tyre.dunlop.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "424"
+  ],
+  "name": "株式会社ウェッズ",
+  "url": "https://www.weds.co.jp/",
+  "via": "会社名のドメイン",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "425"
+  ],
+  "name": "株式会社スーパースター",
+  "url": "https://www.superstar-wheel.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "426"
+  ],
+  "name": "Valenti Japan",
+  "url": "https://valentijapan.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "427"
+  ],
+  "name": "AlphaRex",
+  "url": "https://alpharexjapan.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "428"
+  ],
+  "name": "NATS 日本自動車大学校",
+  "url": "http://www.nats.ac.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "429"
+  ],
+  "name": "STF&3D Print Lab",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "430"
+  ],
+  "name": "AXIS PARTS",
+  "url": "http://www.rakuten.ne.jp/gold/auc-axis-parts/rakuten_top.html",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "431"
+  ],
+  "name": "スタンレー電気",
+  "url": "https://www.stanley.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "451",
+   "452"
+  ],
+  "name": "STEALTH",
+  "url": "http://www.stealth-jp.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "453"
+  ],
+  "name": "Dynasty",
+  "url": "http://www.dynasty.ne.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "454"
+  ],
+  "name": "IFUU",
+  "url": "http://www.ifuu-car.net/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "455"
+  ],
+  "name": "ROCKY2",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "456"
+  ],
+  "name": "オートワンキャンパー",
+  "url": "https://www.autoone.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "457"
+  ],
+  "name": "日産サービスセンター株式会社",
+  "url": "http://www.nissan-sc.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "458"
+  ],
+  "name": "OGUshow",
+  "url": "http://www.ogushow.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "459"
+  ],
+  "name": "odula",
+  "url": "http://www.odula.net",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "460"
+  ],
+  "name": "三島ダイハツ",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "461"
+  ],
+  "name": "BodyLine",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "462"
+  ],
+  "name": "株式会社スマイルファクトリー",
+  "url": "https://www.smilefactory.biz/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "463"
+  ],
+  "name": "真鍋モータース",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "464"
+  ],
+  "name": "ワークス",
+  "url": "https://works.ne.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "465"
+  ],
+  "name": "MISSILE",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "501"
+  ],
+  "name": "東京オートサロン2027 イメージガール A-classブース",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "502"
+  ],
+  "name": "welc",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "503"
+  ],
+  "name": "撥水道場",
+  "url": "http://hybridcoat-zero.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "504"
+  ],
+  "name": "SEV",
+  "url": "https://www.sev.info",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "505"
+  ],
+  "name": "MID WHEELS",
+  "url": "https://www.mid-wheels.com/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "506"
+  ],
+  "name": "トレジャーワンカンパニー",
+  "url": "https://treasure-one.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "507"
+  ],
+  "name": "MAX ORIDO",
+  "url": "http://maxorido.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "508"
+  ],
+  "name": "ALPINE STYLE",
+  "url": "https://www.alpine-style.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "509",
+   "510",
+   "511",
+   "512",
+   "558",
+   "560"
+  ],
+  "name": "KUHLRACING JAPAN",
+  "url": "https://kuhl-japan.com/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "513"
+  ],
+  "name": "オーエス技研/RACECHIP/カキモトレーシング",
+  "url": "http://osgiken.co.jp/index.php",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "514"
+  ],
+  "name": "MONZA JAPAN × Marty Drive",
+  "url": "https://monza-japan.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "515"
+  ],
+  "name": "SARD",
+  "url": "http://www.sard.co.jp/parts/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "516"
+  ],
+  "name": "TWS",
+  "url": "http://www.tws-forged.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "551"
+  ],
+  "name": "ブレスクリエイション",
+  "url": "http://www.bless-pt.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "552"
+  ],
+  "name": "LAGNA",
+  "url": "https://www.lagna-special.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "553"
+  ],
+  "name": "Value Progress",
+  "url": "http://www.valueprogress.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "554"
+  ],
+  "name": "MTG MIYAGITOYOTA GROUP",
+  "url": "http://miyagi-toyota.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "555"
+  ],
+  "name": "FE WORKS/TACK LIGHT TRUCK",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "556"
+  ],
+  "name": "ぷちキャン",
+  "url": "http://petit-cam.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "557"
+  ],
+  "name": "OLIVE",
+  "url": "http://olive2738.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "559"
+  ],
+  "name": "BLOW&TARBOW",
+  "url": "http://www.blow-net.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "561"
+  ],
+  "name": "CARSTYLE",
+  "url": "http://www.carstyle.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "601"
+  ],
+  "name": "TOOLGRID SWS Group",
+  "url": "https://shop.toolgrid-japan.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "602"
+  ],
+  "name": "CAMSHOP.JP",
+  "url": "https://camshop.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "603"
+  ],
+  "name": "STYLE14",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "604"
+  ],
+  "name": "DIXCEL / ディクセル",
+  "url": "https://www.dixcel.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "605",
+   "606"
+  ],
+  "name": "A PIT AUTOBACS",
+  "url": "https://www.apit-autobacs.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "607"
+  ],
+  "name": "M'z SPEED × JVCKENWOOD",
+  "url": "http://www.mzspeed.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "608"
+  ],
+  "name": "埼玉自動車大学校",
+  "url": "https://www.saijidai.ac.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "609"
+  ],
+  "name": "TOMEI Mobility Speedhack Store",
+  "url": "https://tomei-g.co.jp/tomei/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "610"
+  ],
+  "name": "D.A.D",
+  "url": "http://www.garson.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "611"
+  ],
+  "name": "EMTA",
+  "url": "http://www.emtacar.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "612",
+   "655"
+  ],
+  "name": "エイムゲイン",
+  "url": "http://www.aimgain.net",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "613"
+  ],
+  "name": "株式会社光岡自動車",
+  "url": "https://mitsuoka-global.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "614"
+  ],
+  "name": "tanabe/SSR",
+  "url": "https://www.rd-tanabe.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "615"
+  ],
+  "name": "GTRオタク",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "616"
+  ],
+  "name": "オートゲージ",
+  "url": "http://drjautoparts.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "617"
+  ],
+  "name": "切文字屋",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "618"
+  ],
+  "name": "BBS SHOP",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "619"
+  ],
+  "name": "株式会社ケイズ",
+  "url": "http://www.ks-sp.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "620"
+  ],
+  "name": "株式会社ケイズセレクト",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "621"
+  ],
+  "name": "ASTRO PRODUCTS",
+  "url": "https://www.astro-p.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "622"
+  ],
+  "name": "LEGANCE",
+  "url": "http://www.j-club.info/bizdomain/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "623"
+  ],
+  "name": "CRS/ESSEX",
+  "url": "http://www.crs9000.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "624"
+  ],
+  "name": "KAZUKIAUTO×BUANJAPAN",
+  "url": "http://www.kazukiauto.net/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "625"
+  ],
+  "name": "MDNマドンナ",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "626"
+  ],
+  "name": "静岡工科自動車大学校",
+  "url": "http://www.kohka.ac.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "627"
+  ],
+  "name": "関東工業自動車大学校",
+  "url": "http://kanto-koudai.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "628"
+  ],
+  "name": "ST-garage",
+  "url": "https://www.st-garage.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "629"
+  ],
+  "name": "J'S RACING",
+  "url": "https://www.jsracing.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "630"
+  ],
+  "name": "GrowthRing&Supply",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "631"
+  ],
+  "name": "1048style",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "632"
+  ],
+  "name": "ジール プロ・スタッフ",
+  "url": "https://www.4x4prostaff.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "651"
+  ],
+  "name": "TSD Styling/T-style Auto Sales/TRINITY/CAR EXPERT/FREE DRESS",
+  "url": "http://tsd08.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "652"
+  ],
+  "name": "BEYOND JAPAN",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "653"
+  ],
+  "name": "RIDE+TECH",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "654"
+  ],
+  "name": "KLC",
+  "url": "https://www.klc-div.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "656"
+  ],
+  "name": "GMG / DOUBLE EIGHT",
+  "url": "https://double-eight.jp/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "657"
+  ],
+  "name": "TBR",
+  "url": "http://www.tbrinc.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "701"
+  ],
+  "name": "EVENTURI",
+  "url": "https://eventuri.net/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "702"
+  ],
+  "name": "arinomama",
+  "url": "https://arinomama.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "703"
+  ],
+  "name": "シーエルリンク",
+  "url": "http://www.cl-link.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり"
+ },
+ {
+  "ids": [
+   "704"
+  ],
+  "name": "NGKスパークプラグ",
+  "url": "http://www.ngk-sparkplugs.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "705"
+  ],
+  "name": "adro",
+  "url": "https://jp.adro.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "706"
+  ],
+  "name": "T'sCLUB/R'sRacing",
+  "url": "http://www.ts-club.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "708"
+  ],
+  "name": "BOND GROUP&LAGER CORPORATION",
+  "url": "http://www.lager.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "710",
+   "711"
+  ],
+  "name": "EXIZZLE-LINE",
+  "url": "https://exizzle-line.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "713",
+   "770",
+   "771"
+  ],
+  "name": "ARTISAN SPIRITS",
+  "url": "http://artisanspirits.co.jp/index.html",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "714"
+  ],
+  "name": "RAVENOL",
+  "url": "https://ravenol-jp.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "716"
+  ],
+  "name": "コンチネンタルタイヤ・ジャパン",
+  "url": "http://www.continental-tires.com/jp/ja/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "717"
+  ],
+  "name": "MCC-Complete/Next innovation",
+  "url": "http://mcc-complete.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "751"
+  ],
+  "name": "MODE PARFUME",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "752"
+  ],
+  "name": "オートラボ",
+  "url": "http://www.auto-labo.net",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "753"
+  ],
+  "name": "B-DASH",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "754"
+  ],
+  "name": "SPD Creation",
+  "url": "http://www.spd-creation.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "755"
+  ],
+  "name": "タイガーオート",
+  "url": "https://www.tigerauto.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "756"
+  ],
+  "name": "RANGERS",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "757"
+  ],
+  "name": "AMD WORK SHOP",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "758"
+  ],
+  "name": "BESPOKES TOKYO",
+  "url": "http://bespokes.tokyo/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "759"
+  ],
+  "name": "end.cc",
+  "url": "http://www.endcc.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "760"
+  ],
+  "name": "makeover",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "761"
+  ],
+  "name": "advanceeight Tokyo",
+  "url": "https://advanceeight.com/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "762"
+  ],
+  "name": "Roncraft",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "763"
+  ],
+  "name": "LEAP DESIGN",
+  "url": "http://leap-design.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "764"
+  ],
+  "name": "ULTIMATE MOTORCARS",
+  "url": "http://www.ult-cars.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "765"
+  ],
+  "name": "Auto Veloce/SVR/CROSS V",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "766"
+  ],
+  "name": "バルトベーア",
+  "url": "http://www.bartbar.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "767"
+  ],
+  "name": "EURO",
+  "url": "https://www.euro.ne.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "768"
+  ],
+  "name": "ジェイファクトリー",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "769"
+  ],
+  "name": "CROSSMEMBER / LADDER FRAME",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "801",
+   "802",
+   "853",
+   "856"
+  ],
+  "name": "リバティーウォーク",
+  "url": "https://libertywalk.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "803"
+  ],
+  "name": "BBSジャパン",
+  "url": "http://bbs-japan.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "804"
+  ],
+  "name": "モンスタースポーツ",
+  "url": "http://www.monster-sport.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "805"
+  ],
+  "name": "THE MAGARIGAWA CLUB",
+  "url": "http://www.magarigawa.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "806"
+  ],
+  "name": "トライアル チューニングスピリット",
+  "url": "https://www.trial.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "808"
+  ],
+  "name": "TOYO TIRES",
+  "url": "https://www.toyotires.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "809"
+  ],
+  "name": "JAOS / 株式会社ジャオス",
+  "url": "https://www.jaos.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "810"
+  ],
+  "name": "株式会社ワーク",
+  "url": "http://www.work-wheels.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "811"
+  ],
+  "name": "ランクルBASE",
+  "url": "https://toyota.jp/info/landcruiserbase/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "812"
+  ],
+  "name": "AME Wheels(共豊コーポレーション)",
+  "url": "http://ame-wheels.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "813"
+  ],
+  "name": "MODELLISTA / TRD",
+  "url": "http://www.toyota-cd.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "851"
+  ],
+  "name": "リンエイ",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "852"
+  ],
+  "name": "日の出自動車",
+  "url": "https://sunrisemotor.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "854"
+  ],
+  "name": "GTG GUNMA TOYOTA GROUP",
+  "url": "http://jms-takasaki.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "855"
+  ],
+  "name": "GTG GUNMA TOYOTA GROUP",
+  "url": "http://gr-takasaki.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "857"
+  ],
+  "name": "GTG GUNMA TOYOTA GROUP",
+  "url": "http://rvpark4x4.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "858"
+  ],
+  "name": "GORDON",
+  "url": "http://gordon.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "859"
+  ],
+  "name": "AZZURRE MOTORING",
+  "url": "https://azzurre-motoring.com/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "901"
+  ],
+  "name": "ORIGIN Labo.",
+  "url": "http://origin-labo.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "902"
+  ],
+  "name": "フロンティアネクスト",
+  "url": "http://www.frontier-next.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "903"
+  ],
+  "name": "HOWFAST JAPAN",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "904"
+  ],
+  "name": "ZENEW",
+  "url": "https://zenew.jp/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "905",
+   "915"
+  ],
+  "name": "L-TIDE",
+  "url": "https://vip-ltide.net",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "906",
+   "913"
+  ],
+  "name": "VALINO TIRES",
+  "url": "http://valino.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "907"
+  ],
+  "name": "BN SPORTS",
+  "url": "https://bn-sports.co.jp/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "取れない",
+  "reason": "ロゴ候補がページ内に見つからない（題名: メンテナンス中）"
+ },
+ {
+  "ids": [
+   "908"
+  ],
+  "name": "STARROAD",
+  "url": "https://www.starroad.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "取れない",
+  "reason": "robots.txtで断られている"
+ },
+ {
+  "ids": [
+   "909"
+  ],
+  "name": "CAR MODIFY WONDER",
+  "url": "http://www.carmodify-wonder.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "910"
+  ],
+  "name": "ResultJapan",
+  "url": "http://result-japan.net",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "911"
+  ],
+  "name": "AVANZARE / S2Racing / 志村工業",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "912"
+  ],
+  "name": "PAPAMAMACARS",
+  "url": "http://papamama-cars.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "914"
+  ],
+  "name": "ショウワガレージ",
+  "url": "https://www.showa-garage.com/",
+  "via": "サイトの題名で確認",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "916"
+  ],
+  "name": "DTMRS",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "917"
+  ],
+  "name": "カーメイト/INNO",
+  "url": "https://www.carmate.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "918"
+  ],
+  "name": "M Motor",
+  "url": "https://www.mmotor.shop",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "919"
+  ],
+  "name": "クリスタルアイ",
+  "url": "https://www.crystal-eye.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "921"
+  ],
+  "name": "Veilside co.,ltd",
+  "url": "http://www.veilsidejpn.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "922"
+  ],
+  "name": "M.A.X.E",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "923"
+  ],
+  "name": "小倉学園 群馬自動車大学校 東京自動車大学校",
+  "url": "http://www.taus.ac.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "924"
+  ],
+  "name": "KAMIKAZE COLLECTION",
+  "url": "https://kamikaze-collection.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "925"
+  ],
+  "name": "オーリンズ",
+  "url": "https://ohlins-czj.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "926"
+  ],
+  "name": "日産愛知自動車大学校/日産京都自動車大学校",
+  "url": "http://www.nissan-gakuen.ac.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "927"
+  ],
+  "name": "Defi&moado",
+  "url": "https://defi.nippon-seiki.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "928"
+  ],
+  "name": "D-MAX",
+  "url": "http://www.dmax-cs.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "929"
+  ],
+  "name": "マッドマックス",
+  "url": "http://www.madmax.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "930"
+  ],
+  "name": "株式会社エーゼット",
+  "url": "https://www.az-oil.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "931"
+  ],
+  "name": "セルスター",
+  "url": "https://www.cellstar.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "932"
+  ],
+  "name": "KeePer技研株式会社",
+  "url": "https://www.keepercoating.jp/",
+  "via": "会社名で確認済みのブランドサイト",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "933"
+  ],
+  "name": "FINALKONNEXION/ELD AUTO SERVICE",
+  "url": "http://www.finalkonnexion.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "934"
+  ],
+  "name": "GCGターボ",
+  "url": "http://www.gcgturbo.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "935"
+  ],
+  "name": "LIQUI MOLY",
+  "url": "http://www.mesaco.co.jp/liquimoly.html",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "936"
+  ],
+  "name": "レクソン エクスクルーシヴ",
+  "url": "http://www.lexon.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "937"
+  ],
+  "name": "SPIELER",
+  "url": "http://spieler.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "938"
+  ],
+  "name": "SUPERIOR ENGINEERING JAPAN",
+  "url": "https://arai4x4lab.thebase.in",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "939"
+  ],
+  "name": "ビートソニック",
+  "url": "http://www.beatsonic.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "940"
+  ],
+  "name": "DAMD Inc.",
+  "url": "http://www.damd.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "941"
+  ],
+  "name": "SenseBrand SENSEBRAND D-SPORTS",
+  "url": "http://www.sensebrand.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "942"
+  ],
+  "name": "HEARTS",
+  "url": "https://feel-hiace.com/hearts/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "943"
+  ],
+  "name": "クモイモータース",
+  "url": "http://km-copen.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "944"
+  ],
+  "name": "三木スズキ",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "945"
+  ],
+  "name": "Weed",
+  "url": "http://weed10.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "946"
+  ],
+  "name": "進光自動車",
+  "url": "https://www.shinko-net.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "947"
+  ],
+  "name": "有限会社ハーテリー",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "948"
+  ],
+  "name": "スモーキーレイン",
+  "url": "https://smoky-rain.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "949"
+  ],
+  "name": "JROAD",
+  "url": "https://www.jroad.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "950"
+  ],
+  "name": "VELENO&Garage力",
+  "url": "https://veleno.jp/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "951"
+  ],
+  "name": "JETSTROKE",
+  "url": "http://www.jetstroke.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "952"
+  ],
+  "name": "S-CRAFT",
+  "url": "https://www.frp-craft.shop/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "953"
+  ],
+  "name": "ESPRIT",
+  "url": "http://www.esprit-ltd.com/index.php",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "954",
+   "955"
+  ],
+  "name": "ガレージベリー",
+  "url": "https://vary.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "956"
+  ],
+  "name": "TEIN & CASTROL",
+  "url": "https://www.tein.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "957"
+  ],
+  "name": "SHIBATIRE RYDANZ",
+  "url": "https://shibatire.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "958"
+  ],
+  "name": "GAZOO Racing",
+  "url": "https://toyotagazooracing.com/jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "959"
+  ],
+  "name": "JASC日本オートスタイル協会",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "1001"
+  ],
+  "name": "RSW",
+  "url": "https://www.rsw.ne.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1002"
+  ],
+  "name": "マジカルヒューズwithティーズスタイルレーシング",
+  "url": "https://www.magicalfuse.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1003"
+  ],
+  "name": "ガラスコーティング専門店NOJ",
+  "url": "http://noj-coating.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1004"
+  ],
+  "name": "HYAP JAPAN",
+  "url": "http://www.hon-yu.com.tw",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1005"
+  ],
+  "name": "武蔵ホルト株式会社",
+  "url": "https://www.holts.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1006"
+  ],
+  "name": "CARALL",
+  "url": "https://harukado.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "1007"
+  ],
+  "name": "星光産業/MR.WashBOSS",
+  "url": "https://www.seikosangyo.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1008"
+  ],
+  "name": "SONAX",
+  "url": "https://harukado.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1009"
+  ],
+  "name": "株式会社プロスタッフ(洗車の日)",
+  "url": "http://prostaff-jp.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1010"
+  ],
+  "name": "b&y",
+  "url": "http://www.handycrown.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1011"
+  ],
+  "name": "クリンビュー",
+  "url": "http://www.ichinen-chem.co.jp/business/consumer/lp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1012"
+  ],
+  "name": "4月28日と11月28日は洗車の日",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "1013"
+  ],
+  "name": "エンパイヤ自動車",
+  "url": "https://www.empire.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "1014"
+  ],
+  "name": "プロスタッフ",
+  "url": "https://prostaff-jp.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1015"
+  ],
+  "name": "ソフト99コーポレーション",
+  "url": "https://www.soft99.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1016"
+  ],
+  "name": "(株)豊田自動織機",
+  "url": "http://www.toyota-shokki.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1017"
+  ],
+  "name": "中央自動車工業/フラッグス",
+  "url": "https://www.central-auto.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1018"
+  ],
+  "name": "キノクニエンタープライズ",
+  "url": "https://www.kinokuni-e.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1019"
+  ],
+  "name": "RS WATANABE × Rocket Bunny",
+  "url": "https://www.rs-watanabe.co.jp/",
+  "via": "サイトの題名で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "1020"
+  ],
+  "name": "FIEVILLE / INSPEED",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "1021"
+  ],
+  "name": "AQMCOMPANY",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "1022"
+  ],
+  "name": "LOBSTER TOOLS",
+  "url": "https://www.lobtex.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1023"
+  ],
+  "name": "三栄販売",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "1024"
+  ],
+  "name": "Mobil 1",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "1025"
+  ],
+  "name": "BuddyClub JAPAN & MegaLife Battery JAPAN",
+  "url": "https://kingelt.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1026"
+  ],
+  "name": "DAIWA RACING LABO",
+  "url": "https://daiwaracinglabo.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1027"
+  ],
+  "name": "ALL IN TUNING",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "1028"
+  ],
+  "name": "TOM'S",
+  "url": "http://www.tomsracing.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1029"
+  ],
+  "name": "TAKMOカープロテクションズ",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "1030"
+  ],
+  "name": "COAST MOTORING/FORGIATO JAPAN",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "1032"
+  ],
+  "name": "ウェルパインモータースポーツ",
+  "url": "https://wellpine-motorsport.com/",
+  "via": "検索とサイトの題名・説明で確認",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "1101"
+  ],
+  "name": "ジムニーワールド×ホワイトハウス",
+  "url": "http://ns-stage.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1102"
+  ],
+  "name": "エーモン",
+  "url": "https://www.amon.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1103"
+  ],
+  "name": "G-CYLINDER",
+  "url": "http://g-cylinder.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "取れない",
+  "reason": "CAPTCHA・アクセス拒否の画面"
+ },
+ {
+  "ids": [
+   "1104"
+  ],
+  "name": "RAPTOR JAPAN",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "1105"
+  ],
+  "name": "B-Max Custom Factory",
+  "url": "https://b-maxcustom.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1106"
+  ],
+  "name": "F.K.Solutions",
+  "url": "http://fk-solutions.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1107"
+  ],
+  "name": "エアフォースサスペンションジャパン",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "サイト不明"
+ },
+ {
+  "ids": [
+   "1108"
+  ],
+  "name": "Brianjames Trailer Japan",
+  "url": "http://brianjames.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "1109"
+  ],
+  "name": "ウェルパイン/サカエモータースポーツ",
+  "url": "http://wellpine-motorsport.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1110"
+  ],
+  "name": "トヨタ整備学園",
+  "url": "http://toyota-mec.ac.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1111"
+  ],
+  "name": "株式会社UCHIDA",
+  "url": "http://uchida-k.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1112"
+  ],
+  "name": "KOYORAD",
+  "url": "https://www.koyorad.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1113"
+  ],
+  "name": "TCD ASIA",
+  "url": "https://www.tcdasia.com/en/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1114"
+  ],
+  "name": "Snap-on",
+  "url": "https://www.snapon.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1115"
+  ],
+  "name": "アウトクラス",
+  "url": "http://www.outclasscars.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1116"
+  ],
+  "name": "Tifaria/ナカムラレーシングファクトリー",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "1117"
+  ],
+  "name": "OEP222",
+  "url": "http://www.oep222.com",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1118"
+  ],
+  "name": "ロッキーオート",
+  "url": "http://rockyauto.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式サイトの候補のみ"
+ },
+ {
+  "ids": [
+   "1119"
+  ],
+  "name": "たにぐち自動車",
+  "url": "http://www.taniguchi-automotive.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1120"
+  ],
+  "name": "インパルス",
+  "url": "https://www.e-impulse.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1121"
+  ],
+  "name": "星光産業/EXEA",
+  "url": "https://www.seikosangyo.co.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1122"
+  ],
+  "name": "匠project-近藤エンジニアリング-",
+  "url": "https://kondoengineering.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1123"
+  ],
+  "name": "N-style×宮富",
+  "url": null,
+  "via": "不明",
+  "note": "公式サイトを確認できない",
+  "result": "取れない",
+  "reason": "公式サイトを確認できない"
+ },
+ {
+  "ids": [
+   "1124"
+  ],
+  "name": "SHAFT AutoService",
+  "url": "https://shaft-autoservice.co.jp/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1125"
+  ],
+  "name": "BUY NOW JAPANガレドリ改",
+  "url": "https://buynowjapan.com/",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1126"
+  ],
+  "name": "オートウェイ",
+  "url": "https://www.autoway.jp",
+  "via": "公式の出展者紹介ページ",
+  "result": "公式一覧のロゴあり",
+  "siteVisit": "公式一覧のロゴがあるため開いていない"
+ },
+ {
+  "ids": [
+   "1127"
+  ],
+  "name": "中国パビリオン",
+  "url": null,
+  "via": "不明",
+  "note": "複数社の合同区画で、代表する公式サイトがない",
+  "result": "取れない",
+  "reason": "複数社の合同区画で、代表する公式サイトがない"
+ }
+]
