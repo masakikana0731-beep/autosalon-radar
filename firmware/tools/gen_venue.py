@@ -1,4 +1,5 @@
-# PlatformIO pre-script: data/venue.json を src/venue_default.h に、data/basemap.json を src/basemap_default.h に埋め込む。
+# PlatformIO pre-script: data/venue.json を src/venue_default.h に、data/basemap.json を src/basemap_default.h に、
+# data/booths.json を src/booths_default.h に埋め込む。
 # 当日オフラインでも会場範囲と地図を持てるように、ビルド時に既定値としてファームへ入れる。
 import json, os
 try:
@@ -32,4 +33,5 @@ def embed(json_name, header, var, tag, required):
 
 
 embed("venue.json", "venue_default.h", "VENUE_DEFAULT_JSON", "VENUE", True)
+embed("booths.json", "booths_default.h", "BOOTHS_DEFAULT_JSON", "BOOTH", False)
 embed("basemap.json", "basemap_default.h", "BASEMAP_DEFAULT_JSON", "BMAP", False)

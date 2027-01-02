@@ -5,6 +5,7 @@
 #include "app.h"
 #include "venue_default.h"
 #include "basemap_default.h"
+#include "booths_default.h"
 #include <fstream>
 #include <sstream>
 #include <cstdlib>
@@ -88,12 +89,14 @@ int main(int argc, char** argv) {
   String err;
   parseVenue(VENUE_DEFAULT_JSON, strlen(VENUE_DEFAULT_JSON), venue, err);
   printf("basemap: %d\n", parseBasemap(BASEMAP_DEFAULT_JSON, strlen(BASEMAP_DEFAULT_JSON)) ? basemapLines() : 0);
+  printf("booths: %d\n", parseBoothMap(BOOTHS_DEFAULT_JSON, strlen(BOOTHS_DEFAULT_JSON)) ? boothMapCount() : 0);
   g_previewNow = jstToUtcEpoch("2027-01-15", "13:40");
 
   M5Canvas s;
   s.setColorDepth(16);
   s.createSprite(W, H);
 
+  presetTheme(0, theme); themeVersion++;  // 本体の標準（用意したセットの最初）
   // 1) デモ（架空データ）: 中ホール4にいる想定
   demo();
   demoMode = true;
@@ -103,6 +106,14 @@ int main(int argc, char** argv) {
   settings.rangeIdx = 3;
   g_ms = 2600;
   drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_400m.ppm");
+  settings.rangeIdx = 0;
+  drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_50m.ppm");
+  settings.rangeIdx = 1;
+  drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_100m.ppm");
+  setLoc("7");
+  settings.rangeIdx = 0;
+  drawRadar(s, g_previewNow); save(s, outDir + "radar_demo_50m_h7.ppm");
+  setLoc("4");
   settings.rangeIdx = 2;
   drawList(s, g_previewNow); save(s, outDir + "list_demo.ppm");
   popupIdx = {0};
@@ -147,12 +158,13 @@ int main(int argc, char** argv) {
       g_ms = 1200;
       drawRadar(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_radar.ppm");
       drawList(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_list.ppm");
+      settings.rangeIdx = 0; drawRadar(s, g_previewNow); save(s, outDir + "theme" + std::to_string(i) + "_radar50.ppm"); settings.rangeIdx = 2;
       printf("theme %d: %s\n", i, presetName(i));
     }
     settings.themeIdx = 1;
     drawStatus(s, g_previewNow); save(s, outDir + "status_theme.ppm");
     settings.themeIdx = 0;
-    resetTheme();
+    presetTheme(0, theme); themeVersion++;
     g_ms = 1200;
     drawRadar(s, g_previewNow); drawOverlay(s, g_previewNow); save(s, outDir + "radar_demo_again.ppm");
     g_ms = 1000 + 61 * 137;  // 実データの描画を前と同じ時刻にそろえる

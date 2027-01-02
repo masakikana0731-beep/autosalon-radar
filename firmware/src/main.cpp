@@ -20,9 +20,10 @@
 #include "psram_alloc.h"
 #include "venue_default.h"
 #include "basemap_default.h"
+#include "booths_default.h"
 #include "app.h"
 
-const char* FW_VERSION = "0.7.3";
+const char* FW_VERSION = "0.8.0";
 
 // ---------------- 状態（宣言は app.h） ----------------
 Venue venue;
@@ -821,6 +822,7 @@ void setup() {
   clockFromRtc();
   loadVenue();
   if (parseBasemap(BASEMAP_DEFAULT_JSON, strlen(BASEMAP_DEFAULT_JSON))) Serial.printf("basemap: %d lines\n", basemapLines());
+  if (parseBoothMap(BOOTHS_DEFAULT_JSON, strlen(BOOTHS_DEFAULT_JSON))) Serial.printf("booths: %d\n", boothMapCount());
   buildManualCandidates();
   loadLocation();
   if (!loadStoredData()) loadDemo();

@@ -82,3 +82,5 @@ void drawStandby(M5Canvas& g, int64_t now);
 bool parseBasemap(const char* json, size_t len);  // 下に敷く地図（data/basemap.json の形式）
 int basemapLines();
 bool basemapMatchesVenue();
+bool parseBoothMap(const char* json, size_t len);  // ブースの区画（data/booths.json の形式）
+int boothMapCount();

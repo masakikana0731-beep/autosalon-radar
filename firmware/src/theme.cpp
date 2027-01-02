@@ -62,6 +62,7 @@ int applyTheme(JsonObjectConst o, Theme& t) {
   COL(batOk); COL(batLow); COL(bleOn); COL(bleOff); COL(setting);
   COL(popupEdge); COL(popupBg); COL(toastBg); COL(toastText);
   NUM(sizeClock, 16, 40); NUM(sizeName, 16, 40); NUM(sizeLine, 16, 40); NUM(sizeSmall, 12, 24);
+  FLAG(zoneColors); NUM(boothLift, 0, 6); NUM(boothTextRange, 0, 200);
   FLAG(showNorth); FLAG(showTicks); FLAG(showHalls); FLAG(showHallLabels); FLAG(showRingLabels);
   FLAG(showClock); FLAG(showStatusRow); FLAG(showNext); FLAG(showNearest); FLAG(showWhere); FLAG(showCount); FLAG(showMap); FLAG(showRipple);
 #undef COL
@@ -78,6 +79,14 @@ int applyTheme(JsonObjectConst o, Theme& t) {
 // 既定値（theme.h）に重ねるキーだけ書く。キーは docs/ui-theme.md。
 struct Preset { const char* name; const char* json; };
 static const Preset THEME_PRESETS[] = {
+  {"カラフル", R"({"bgCenter":"#0a1226","bgEdge":"#02040c","grid":"#4a6a9c","gridDim":"#2a3a5c","north":"#ff6060",
+    "ringLabel":"#a0b8e0","ringLabelBg":"#060c1c","sweep":"#00c8ff","sweepLine":"#c0f0ff","hallEdge":"#c8d2e6",
+    "hallHere":"#3a5aa0","hallLabel":"#c0c8dc","hallLabelHere":"#ffe070","booth":"#5070b0","zoneColors":true,
+    "mapBuilding":"#1e2230","mapBuildingEdge":"#3c4258","mapRoad":"#363a48","mapRoadMajor":"#5a5c6e","mapPath":"#2a2c38",
+    "mapRail":"#7a6e90","mapWater":"#0a2a62","mapPark":"#123e1e","mapParking":"#24242e","panelEdge":"#00c8ff",
+    "title":"#80dcff","arrow":"#ffd860","me":"#ffffff","meRing":"#ffe070","seenMark":"#60ff90","where":"#c8d2e6",
+    "batOk":"#8ce6a0","bleOff":"#687890","textSub":"#d2d8e6","textDim":"#96a0b4","popupEdge":"#00c8ff","popupBg":"#081024",
+    "toastBg":"#102040","toastText":"#c0f0ff"})"},
   {"緑", "{}"},
   {"琥珀", R"({"grid":"#5a3c00","gridDim":"#332200","bgCenter":"#1e1400","bgEdge":"#080500","north":"#ffc864",
     "ringLabel":"#d09030","ringLabelBg":"#1a1000","sweep":"#ffa020","sweepLine":"#ffe0a0","hallEdge":"#a06a10",
@@ -101,7 +110,7 @@ const char* presetName(int i) { return (i >= 0 && i < NPRESETS) ? THEME_PRESETS[
 
 void presetTheme(int i, Theme& t) {
   t = Theme();
-  if (i <= 0 || i >= NPRESETS) return;
+  if (i < 0 || i >= NPRESETS) return;
   JsonDocument d;
   if (!deserializeJson(d, THEME_PRESETS[i].json)) applyTheme(d.as<JsonObjectConst>(), t);
 }
