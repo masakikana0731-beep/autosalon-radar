@@ -64,6 +64,10 @@
 | | sizeClock / sizeName / sizeLine / sizeSmall | 24 / 24 / 20 / 16 | 文字の大きさ（px） |
 | 表示項目 | showNorth / showTicks / showHalls / showHallLabels / showRingLabels | true | N・目盛り・ホール枠・ホール番号・距離 |
 | 表示項目 | showMap / showRipple | true | 下地の地図・自分の位置の波紋 |
+| ブース | zoneColors | false（カラフルは true） | 公式マップと同じ地区の色（西=赤・中央=緑・東=青・北=橙）でホールとブースを塗る |
+| ブース | zoneDeep / zoneLight（4色ずつの配列） | | 地区ごとのブース上面の色と、縁・ホール枠の色 |
+| ブース | boothMaxRange / boothTextRange | 200 / 50 | このレンジ(m)以下でブースを描く／社名・ロゴを載せる |
+| ブース | boothLift | 2.0 | ブースを立体に見せる高さ（m、0で平ら） |
 | | showClock / showStatusRow / showNext / showNearest / showWhere / showCount | true | 時刻・電池とBT・次の出番・「近:」・現在地・件数 |
 
 ## 例（琥珀色）

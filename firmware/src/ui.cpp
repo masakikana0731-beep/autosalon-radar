@@ -534,7 +534,7 @@ static void beginFrame(M5Canvas& g, bool radar) {
   M5Canvas* layer = plainLayer;
   if (radar) {
     float range = RANGES[settings.rangeIdx];
-    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines()) + "," + String((int)basemapMatchesVenue());
+    String key = String((int)(loc.x * 10)) + "," + String((int)(loc.y * 10)) + "," + String((int)range) + "," + loc.areaId + "," + String((int)loc.valid) + "," + String((int)venue.areas.size()) + "," + String((int)venue.booths.size()) + "," + String((int)(venue.northDeg * 10)) + "," + String(basemapLines()) + "," + String((int)basemapMatchesVenue()) + "," + String(boothMapCount());
     if (!radarLayer) {
       radarLayer = new M5Canvas();
       radarLayer->setPsram(true);
@@ -909,6 +909,136 @@ static String hallShort(const Rect& r) {
   return r.id;
 }
 
+
+// ---------------- ブースの区画（data/booths.json） ----------------
+// 公式の会場マップを見て測った区画（画像は入れていない）。スマホから来る venue.booths とは別に持つ
+// （スマホは出演のあるブースだけを送るため）。近い距離では立体の箱に、さらに近いと社名・ロゴを載せる。
+#include "logos_default.h"
+struct BoothSign { float x0, y0, x1, y1; uint8_t zone; String id, name; const LogoImg* logo; };
+static std::vector<BoothSign> boothMap;
+
+static String shortCompany(String s) {
+  const char* cut[] = {"株式会社", "有限会社", "(株)", "（株）", "(一社)", " Co.,Ltd.", " Co.,Ltd", " co.,ltd.", " Inc."};
+  std::string t = s.c_str();
+  for (auto c : cut) for (size_t p; (p = t.find(c)) != std::string::npos;) t.erase(p, strlen(c));
+  while (!t.empty() && t.front() == ' ') t.erase(0, 1);
+  while (!t.empty() && t.back() == ' ') t.pop_back();
+  return String(t.c_str());
+}
+
+bool parseBoothMap(const char* json, size_t len) {
+  boothMap.clear();
+  if (!len) return false;
+  JsonDocument d;
+  if (deserializeJson(d, json, len)) return false;
+  for (JsonObjectConst o : d["booths"].as<JsonArrayConst>()) {
+    BoothSign b;
+    b.x0 = o["x0"] | 0.0f; b.y0 = o["y0"] | 0.0f; b.x1 = o["x1"] | 0.0f; b.y1 = o["y1"] | 0.0f;
+    int hall = String((const char*)(o["hall"] | "0")).toInt();
+    b.zone = hall >= 9 ? 3 : hall >= 7 ? 2 : hall >= 4 ? 1 : 0;
+    b.id = (const char*)(o["id"] | "");
+    b.name = shortCompany((const char*)(o["name"] | ""));
+    b.logo = nullptr;
+    for (int i = 0; i < NLOGO_BOOTHS; i++) if (b.id == LOGO_BOOTHS[i].booth) b.logo = LOGO_BOOTHS[i].img;
+    boothMap.push_back(b);
+  }
+  return !boothMap.empty();
+}
+int boothMapCount() { return boothMap.size(); }
+
+static C3 mix(C3 a, C3 b, float k) { return {(uint8_t)(a.r + (b.r - a.r) * k), (uint8_t)(a.g + (b.g - a.g) * k), (uint8_t)(a.b + (b.b - a.b) * k)}; }
+
+// 画像（RGB565）を、中心 (cx,cy)・角度 deg・倍率 zoom で重ねる（黒は透明）
+static void pushRotated(M5Canvas& g, M5Canvas& spr, float cx, float cy, float deg, float zoom, bool transparentBlack = true) {
+  spr.setPivot(spr.width() / 2.0f, spr.height() / 2.0f);
+  if (transparentBlack) spr.pushRotateZoomWithAA(&g, cx, cy, deg, zoom, zoom, 0);
+  else spr.pushRotateZoomWithAA(&g, cx, cy, deg, zoom, zoom);  // ロゴは黒も色として描く
+}
+
+static void drawBoothMap(M5Canvas& g, float scale, float range) {
+  if (boothMap.empty() || range > theme.boothMaxRange || !basemapMatchesVenue()) return;
+  float lift = constrain(theme.boothLift * scale, 0.0f, 8.0f);
+  struct Vis { int i; float key; float px[4], py[4]; };
+  std::vector<Vis> vis;
+  for (int i = 0; i < (int)boothMap.size(); i++) {
+    auto& b = boothMap[i];
+    Vis v{i, 0};
+    mapToScreen(b.x0, b.y0, scale, v.px[0], v.py[0]);
+    mapToScreen(b.x1, b.y0, scale, v.px[1], v.py[1]);
+    mapToScreen(b.x1, b.y1, scale, v.px[2], v.py[2]);
+    mapToScreen(b.x0, b.y1, scale, v.px[3], v.py[3]);
+    float mx = 0, my = -1e9, cx = 0, cy = 0;
+    for (int k = 0; k < 4; k++) { cx += v.px[k] / 4; cy += v.py[k] / 4; my = max(my, v.py[k]); }
+    (void)mx;
+    if (hypotf(cx - CX, cy - CY) > R_PLOT + 30) continue;
+    v.key = my;
+    vis.push_back(v);
+  }
+  std::sort(vis.begin(), vis.end(), [](const Vis& a, const Vis& b) { return a.key < b.key; });  // 奥（画面の上）から描く
+  float t = venue.northDeg;
+  for (auto& v : vis) {
+    auto& b = boothMap[v.i];
+    C3 deep = theme.zoneColors ? theme.zoneDeep[b.zone] : theme.booth;
+    C3 light = theme.zoneColors ? theme.zoneLight[b.zone] : theme.hallEdge;
+    bool white = b.logo && range <= theme.boothTextRange;
+    C3 top = white ? C3{240, 240, 240} : deep;
+    float tx[4], ty[4];
+    for (int k = 0; k < 4; k++) { tx[k] = v.px[k]; ty[k] = v.py[k] - lift; }
+    if (lift >= 1) {  // 側面（暗い色）
+      C3 side = mix(deep, {0, 0, 0}, 0.55f);
+      for (int k = 0; k < 4; k++) {
+        int j = (k + 1) % 4;
+        float qx[4] = {v.px[k], v.px[j], tx[j], tx[k]}, qy[4] = {v.py[k], v.py[j], ty[j], ty[k]};
+        fillPolyFlat(qx, qy, 4, side, 1.0f);
+      }
+    }
+    fillPolyFlat(tx, ty, 4, top, 0.95f);
+    for (int k = 0; k < 4; k++) aaLine(tx[k], ty[k], tx[(k + 1) % 4], ty[(k + 1) % 4], 1.0f, light, 0.85f);
+    if (range > theme.boothTextRange) continue;
+    // 上面の中心・長い辺の向き・大きさ（px）
+    float cx = 0, cy = 0;
+    for (int k = 0; k < 4; k++) { cx += tx[k] / 4; cy += ty[k] / 4; }
+    if (hypotf(cx - CX, cy - CY) > R_PLOT - 16) continue;
+    float wpx = fabsf(b.x1 - b.x0) * scale, hpx = fabsf(b.y1 - b.y0) * scale;
+    float ang = wpx >= hpx ? t : t + 90;
+    while (ang > 90) ang -= 180;
+    while (ang < -90) ang += 180;
+    float lon = max(wpx, hpx) - 4, sho = min(wpx, hpx) - 3;
+    if (white) {
+      M5Canvas spr;
+      spr.setColorDepth(16);
+      if (!spr.createSprite(b.logo->w, b.logo->h)) continue;
+      spr.pushImage(0, 0, b.logo->w, b.logo->h, (const lgfx::rgb565_t*)b.logo->px);
+      float z = min(lon * 0.9f / b.logo->w, sho * 0.9f / b.logo->h);
+      float half = 0.5f * z * hypotf(b.logo->w, b.logo->h);
+      if (z > 0.08f && hypotf(cx - CX, cy - CY) + half < R_PLOT - 2) pushRotated(g, spr, cx, cy, ang, z, false);
+      spr.deleteSprite();
+      continue;
+    }
+    if (!b.name.length() || sho < 10) continue;
+    const lgfx::IFont* f = sho >= 17 ? (const lgfx::IFont*)&fonts::lgfxJapanGothic_16 : (const lgfx::IFont*)&fonts::lgfxJapanGothic_12;
+    M5Canvas spr;
+    spr.setColorDepth(16);
+    spr.setFont(f);
+    int tw = spr.textWidth(b.name), th = spr.fontHeight();
+    if (tw > lon || th > sho + 2) {
+      if (f == &fonts::lgfxJapanGothic_12) continue;
+      f = &fonts::lgfxJapanGothic_12;
+      spr.setFont(f);
+      tw = spr.textWidth(b.name); th = spr.fontHeight();
+      if (tw > lon) continue;
+    }
+    if (hypotf(cx - CX, cy - CY) + 0.5f * hypotf(tw, th) > R_PLOT - 2) continue;  // 円の外にはみ出す文字は出さない
+    if (!spr.createSprite(tw + 2, th + 2)) continue;
+    spr.fillScreen(TFT_BLACK);
+    spr.setTextColor(TFT_WHITE);
+    spr.setTextDatum(textdatum_t::middle_center);
+    spr.drawString(b.name, (tw + 2) / 2, (th + 2) / 2);
+    pushRotated(g, spr, cx, cy, ang, 1.0f);
+    spr.deleteSprite();
+  }
+}
+
 static void drawVenue(M5Canvas& g, float range) {
   if (!loc.valid) return;
   float scale = R_PLOT / range;
@@ -922,15 +1052,25 @@ static void drawVenue(M5Canvas& g, float range) {
     mapToScreen(r.x1, r.y1, scale, px[2], py[2]);
     mapToScreen(r.x0, r.y1, scale, px[3], py[3]);
   };
+  auto hallZone = [](const Rect& r) { int h = r.id.toInt(); return h >= 9 ? 3 : h >= 7 ? 2 : h >= 4 ? 1 : 0; };
+  for (auto& r : venue.areas) {  // ホールの床（カラフルなら地区の色で薄く、今いるホールは濃く）
+    if (r.kind != "hall") continue;
+    float px[4], py[4];
+    rectPoly(r, px, py);
+    bool here = r.id == loc.areaId;
+    if (theme.zoneColors && r.id != "EV") fillPolyFlat(px, py, 4, theme.zoneDeep[hallZone(r)], here ? 0.42f : 0.2f);
+    else if (here) fillPolyFlat(px, py, 4, fillHere, 0.28f);  // 縁は下の線で描くので中は平塗り（近い距離で画面より大きくなっても軽い）
+  }
+  drawBoothMap(g, scale, range);
   for (auto& r : venue.areas) {
     if (r.kind != "hall") continue;
     float px[4], py[4];
     rectPoly(r, px, py);
-    if (r.id == loc.areaId) fillPolyFlat(px, py, 4, fillHere, 0.28f);  // 縁は下の線で描くので中は平塗り（近い距離で画面より大きくなっても軽い）  // 今いるホールは薄く塗る
     float a = r.tentative ? 0.45f : 0.8f;                        // 位置が仮置きのホールは薄く
-    for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.6f, edge, a);
+    C3 e = theme.zoneColors && r.id != "EV" ? theme.zoneLight[hallZone(r)] : edge;
+    for (int i = 0; i < 4; i++) aaLine(px[i], py[i], px[(i + 1) % 4], py[(i + 1) % 4], 1.6f, e, a);
   }
-  if (range <= theme.boothMaxRange)
+  if (range <= theme.boothMaxRange && (boothMap.empty() || !basemapMatchesVenue()))  // 区画の地図がないときだけスマホから来たブースの枠を描く
     for (auto& r : venue.booths) {
       float px[4], py[4];
       rectPoly(r, px, py);

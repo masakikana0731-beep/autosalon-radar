@@ -29,7 +29,13 @@ struct Theme {
   C3 hallLabel = {70, 190, 120};
   C3 hallLabelHere = {90, 220, 130};
   C3 booth = {0, 110, 55};
-  int boothMaxRange = 100;       // このレンジ(m)以下でブース枠を描く
+  int boothMaxRange = 200;       // このレンジ(m)以下でブースを描く
+  // ---- ブース（data/booths.json の区画）とホールの色分け ----
+  bool zoneColors = false;       // true: 公式マップと同じ地区ごとの色（西=赤・中央=緑・東=青・北=橙）で塗る
+  C3 zoneDeep[4] = {{192, 32, 43}, {12, 122, 82}, {11, 79, 168}, {180, 95, 0}};      // ブースの上面（ホール1-3/4-6/7-8/9-11）
+  C3 zoneLight[4] = {{255, 141, 141}, {98, 216, 166}, {125, 182, 255}, {255, 179, 71}};  // 縁・ホールの枠
+  float boothLift = 2.0f;        // ブースを立体に見せる高さ（m、0で平ら）
+  int boothTextRange = 50;       // このレンジ(m)以下で社名・ロゴを載せる
   // ---- 下に敷く地図（OpenStreetMap、data/basemap.json） ----
   C3 mapBuilding = {0, 22, 15};      // 建物の塗り
   C3 mapBuildingEdge = {0, 52, 34};  // 建物の縁

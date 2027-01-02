@@ -68,3 +68,10 @@
 - 地図の描き直しは現在地・距離の切り替えのときだけ（毎フレームではない）。
 - OpenStreetMap のデータは ODbL 1.0。表示する所に「© OpenStreetMap contributors」を出す決まりがあるので、状態・設定画面に出している。`data/basemap.json` 自体も ODbL のデータで、リポジトリのMITライセンスの対象外。
 - 作り直し: `python tools/make_basemap.py fetch raw.json` → `python tools/make_basemap.py build raw.json`（venue.json の geo と northDeg を使う）。
+
+## ブースの区画とロゴ（FW 0.8.0〜）
+
+- `data/booths.json`（398区画、公式の会場マップを見て測った位置。画像は入れていない）を本体に埋め込み、200m以下の距離で地区ごとの色の箱として少し浮かせて描く。50m以下では社名を、ロゴのある13社はロゴを載せる。
+- ロゴは各社の商標で、扱いは `web/logos/README.md`（claude/phone-tool）と同じ。本体用の縮小画像は `tools/render_logos.js`（Playwright）→ `tools/make_logos.py` で `src/logos_default.h` を作る。
+- スマホの3D地図のような斜めから見下ろす視点ではなく、真上から見たレーダーのまま箱に厚みをつけた「立体風」。方向と距離の読みやすさを優先した。
+- 見た目のセットに「カラフル」を足して標準にした（状態画面でA長押しで緑・琥珀・青・見やすさ重視にも切り替え可）。
