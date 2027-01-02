@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>推しレーダー</title>
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="description" content="東京オートサロンの出演情報とお気に入りを、M5Stack StopWatchのレーダーへ送るスマホツール。">
+<meta name="theme-color" content="#f6efe3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("autosalon2027-color-theme")||"a"}catch{}</script>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- 地図・レーダー・StopWatchの部品。画面の土台（ui.js）が、使うときに中へ移して出す -->
+<div id="park" hidden>
+  <div id="t-home" class="sw">
+  <div id="trialBar" class="notice" hidden><span>お試し中（架空の人と仮の地図）</span><button class="btn" id="trialEnd">終わる</button></div>
+    <div id="placing" class="notice" hidden><span></span><button class="btn" id="placeCancel">やめる</button></div>
+    <div class="stage">
+      <div id="v-real">
+        <div id="map3d" aria-label="実際の地図の上に立てた3Dの会場。1本の指で動かし、2本の指で拡大・回転・傾きを変えられます"></div>
+        <p id="m3msg" hidden></p>
+        <div class="tools left"><button id="m3tilt">真上</button><button id="m3ground">写真</button></div>
+        <div class="tools up"><button id="m3all" aria-label="会場全体を見る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+      </div>
+      <div id="v-map" hidden>
+        <div class="mapbox" id="mapbox"><svg id="map" role="group" aria-label="会場の略図。2本の指で拡大できます"></svg></div>
+        <div class="tools"><button id="zoomAll" aria-label="会場全体を見る"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button id="zoomMe" aria-label="現在地へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
+        <p id="osm" hidden>地図 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> の協力者</p>
+      </div>
+      <div id="v-radar" hidden>
+        <div class="dial"><canvas id="radar" width="936" height="936" role="img" aria-label="現在地を中心にしたお気に入りのレーダー。北が上"></canvas></div>
+        <p class="credit">地図 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> の協力者</p>
+        <div class="ranges num" id="ranges" role="group" aria-label="レーダーの範囲"></div>
+      </div>
+    </div>
+    <div class="rail num" id="rail" role="group" aria-label="ホールを選ぶ"></div>
+    <div id="trialOn" hidden>
+      <p id="gpsText" role="status"></p>
+      <dl id="gpsFacts"></dl>
+      <div class="two"><button id="gpsBtn" class="btn">GPSを止める</button><button id="trialHere" class="btn">ここを真ん中に置き直す</button></div>
+      <label class="line">実際の地図<select id="tiles"><option value="">敷かない</option><option value="1">下に敷く</option></select></label>
+      <p class="quiet">実際の地図を敷くと、今いるあたりの地図をOpenStreetMapから読み込みます（電波が要ります。およその場所が相手に伝わります）。GPSを動かしている間は、画面を消さないでください。画面が消えるとGPSも止まります。</p>
+    </div>
+  </div>
+
+  <div id="t-watch" class="sw">
+    <div class="lead">
+      <h2 id="wTitle">StopWatchとつなぐ</h2>
+      <p id="wText"></p>
+      <button id="connect" class="btn main wide">StopWatchを探してつなぐ</button>
+      <div class="two"><button id="resend" class="btn" hidden>全部送り直す</button><button id="disconnect" class="btn" hidden>切断</button></div>
+      <dl id="facts"></dl>
+    </div>
+    <details class="fold"><summary>待機画面の画像</summary><div>
+      <div class="crop"><canvas id="crop" width="468" height="468" role="img" aria-label="待機画面に出る範囲"></canvas><p id="cropHint">画像を選ぶと、ここに丸い画面での見え方が出ます</p></div>
+      <input id="photo" type="file" accept="image/*" hidden>
+      <div class="two"><button id="choose" class="btn">画像を選ぶ</button><button id="turn" class="btn" disabled>90度回す</button></div>
+      <label class="line">大きさ<input id="zoom" type="range" min="1" max="5" step="0.01" value="1" disabled></label>
+      <label class="line">明るさ<input id="light" type="range" min="0.3" max="1.4" step="0.05" value="1" disabled></label>
+      <label class="line">時計<select id="sClock"><option value="1">画像に重ねる</option><option value="0">重ねない</option></select></label>
+      <button id="sendPhoto" class="btn main wide" disabled>この画像をStopWatchへ送る</button>
+      <button id="clearPhoto" class="btn wide" hidden>待機画面の画像を消す</button>
+      <p id="photoNote" class="quiet"></p>
+    </div></details>
+    <details class="fold"><summary>StopWatchの見た目</summary><div>
+      <div class="swatches" id="presets" role="group" aria-label="色の組み合わせ"></div>
+      <label class="line">光の色<input id="tColor" type="color"></label>
+      <label class="line">文字の大きさ<select id="tSize"><option value="0">ふつう</option><option value="1">大きめ</option><option value="2">特大</option></select></label>
+      <label class="line">ビーコン<select id="tBlip"><option value="10">ふつう</option><option value="13">大きめ</option><option value="16">特大</option></select></label>
+      <div class="checks" id="tShow"></div>
+      <button id="sendTheme" class="btn main wide">この見た目を送る</button>
+      <p class="quiet">「会場」のレーダーに同じ色で出ます。送ると本体では「カスタム」になり、本体のボタンで元の4種類にも戻せます。</p>
+    </div></details>
+    <details class="fold"><summary>送る内容</summary><div>
+      <label class="line">出演<select id="sWho"><option value="all">全員</option><option value="fav">お気に入りだけ</option></select></label>
+      <label class="line">日にち<select id="sDay"></select></label>
+      <p id="sCount" class="quiet"></p>
+    </div></details>
+    <details class="fold" id="trialFold"><summary>会場の外でGPSを試す</summary><div>
+      <div id="trialOff">
+        <p>今いる場所のまわり約300mに、仮の地図と架空の6人を置きます。歩くと、レーダーとStopWatchの現在地が動くか試せます。本物のデータとお気に入りはそのまま残ります。</p>
+        <button id="trialStart" class="btn main wide">今いる場所で試す</button>
+      </div>
+    </div></details>
+    <details class="fold"><summary>記号と地図の見方</summary><div>
+      <ul class="legend" id="legend"></ul>
+      <p class="quiet">地図は目安です。黄色などで塗られたホールが現在地、略図の点線のホール9〜11とイベントホールは仮の位置です。3D地図では、会場の位置と向きはOpenStreetMapの建物に合わせました。色の薄いホール9〜11は番号の順が仮です。会場まわり約1.5kmの地図はスマホに入っているので、電波がなくても出ます。細かい地図と航空写真は、電波のあるときに読み込みます。丸い照準のボタンは、実際の現在地（GPS）を青い点で出します。建物の中ではずれます。</p>
+    </div></details>
+    <details class="fold" id="dataFold"><summary>データとこのアプリ</summary><div>
+      <p id="dataNote" class="quiet"></p>
+      <p id="offNote"></p>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <div class="two"><button id="import" class="btn">ファイルを取り込む</button><button id="export" class="btn">書き出す</button></div>
+      <button id="exportVenue" class="btn wide">付けたブースの場所を書き出す</button>
+      <button id="unhide" class="btn wide" hidden></button>
+      <details><summary>通信の記録</summary><pre id="log"></pre></details>
+    </div></details>
+  </div>
+</div>
+
+<div class="sw">
+<div id="bar" class="bar" hidden><i></i></div>
+<dialog id="sheet"><div id="sheetBody"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</div>
+<script type="module" src="ui.js"></script>
+</body>
+</html>

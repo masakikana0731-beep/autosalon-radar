@@ -10,7 +10,7 @@
 
 ## 状態
 
-設計段階です。スマホ版の原型は Muse のスペースで運用中（81件登録、2026-12-17時点）。StopWatch版ファームウェアはこれから実装します。書き込み手順は `docs/firmware-build.md` を参照してください。
+元のスマホ版は Muse のスペースで運用中。StopWatchとつながるスマホ版は `web/`、StopWatch版ファームウェアは `firmware/`、収集・同期・検証ツールは `tools/` にある。書き込み手順は `docs/firmware-build.md` を参照してください。
 
 ## セットアップ（使う人向け）
 
@@ -34,3 +34,4 @@ MIT License（`LICENSE` 参照）。データの出典は各レコードの `sou
 - `docs/design.md` — 全体設計（スマホ／StopWatch／データ形式／同期）
 - `docs/firmware-build.md` — StopWatchファームウェアのビルド・書き込み手順
 - `data/schema.json` — appearances JSONスキーマ
+- `tools/README.md` — 収集・同期・検証ツールと定時ジョブ定義の一覧
